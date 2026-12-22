@@ -1,0 +1,18 @@
+{
+  "_source": "https://www.camptocamp.org/routes/1621132, contributeurs camptocamp, CC BY-SA 3.0. Réduit ; positions approchées.",
+  "id": 1621132, "titre": "Tour des Cerces en 6 jours depuis Névache", "resume": "Boucle autour du Mont Thabor depuis Névache par les refuges gardés de La Clarée",
+  "description": "[[routes/1621617|Jour 1]] : Montée au refuge Buffère D+ 480 m\n[[routes/995474|Jour 2]] : Traversée Refuge Buffère Refuge du Chardonnet par les crêtes de Baude et Ascension de la Ponte du Demi D+ 1400 m\n[[routes/1621130|Jour 3]] : Traversée Refuge du Chardonnet Refuge Terre Rouge par le Col de Névache D+ 1100 m\n[[routes/1621630|Jour 4]] : Traversée Refuge Terre Rouge Refuge I Re Magi avec ascension du Mont Thabor D + 1100 m\n[[routes/53314|Jour 5]] : Traversée Refuge I Re Magi Refuge de Laval par le Pic du Lac Blanc D+ 1300 m\n[[routes/1621803|Jour 6]] : Boucle Lac de Béraude et retour Névache D + 1000 m",
+  "remarques": "", "altMax": 3178, "up": 6200, "dn": 6200, "cot": "3.3 E1", "global": "AD-", "durees": ["6"], "glacier": false,
+  "licence": { "id": "CC-BY-SA-3.0", "url": "https://creativecommons.org/licenses/by-sa/3.0/" }, "traces": [],
+  "points": [
+    { "id": 37474, "nom": "Mont Thabor", "type": "summit", "alt": 3178, "lat": 45.1139, "lon": 6.5641 },
+    { "id": 39444, "nom": "Pic du Lac Blanc", "type": "summit", "alt": 2980, "lat": 45.0679, "lon": 6.5709 },
+    { "id": 44233, "nom": "Col de Névache", "type": "pass", "alt": 2794, "lat": 45.0916, "lon": 6.5093 },
+    { "id": 104020, "nom": "Refuge de Buffère", "type": "hut", "alt": 2076, "lat": 45.0107, "lon": 6.5842 },
+    { "id": 104026, "nom": "Refuge I Re Magi", "type": "hut", "alt": 1765, "lat": 45.0799, "lon": 6.6275 },
+    { "id": 104053, "nom": "Refuge de Laval", "type": "hut", "alt": 2030, "lat": 45.0639, "lon": 6.5263 },
+    { "id": 104131, "nom": "Refuge du Chardonnet", "type": "hut", "alt": 2223, "lat": 45.0308, "lon": 6.5031 },
+    { "id": 104428, "nom": "Névache - Ville Haute", "type": "access", "alt": 1600, "lat": 45.0189, "lon": 6.6051 },
+    { "id": 971501, "nom": "Refuge de Terre Rouge", "type": "hut", "alt": 2182, "lat": 45.1158, "lon": 6.5012 }
+  ]
+}

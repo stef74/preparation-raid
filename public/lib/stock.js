@@ -1,0 +1,30 @@
+// Les raids restent sur l'appareil (localStorage). Export et import en fichier JSON.
+const CLE = 'preparation-raid';
+export const nouvelId = () => Math.random().toString(36).slice(2, 9);
+export function lireRaids() {
+  try { const r = JSON.parse(localStorage.getItem(CLE)); return Array.isArray(r) ? r.flatMap((x) => { try { return [verifier(x)]; } catch { return []; } }) : []; } catch { return []; }
+}
+export const ecrireRaids = (raids) => localStorage.setItem(CLE, JSON.stringify(raids));
+
+const txt = (v, n = 20000) => (typeof v === 'string' ? v.slice(0, n) : '');
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const point = (p) => ({ nom: txt(p?.nom, 200), lat: num(p?.lat), lon: num(p?.lon), alt: num(p?.alt) });
+const trace = (t) => (Array.isArray(t) ? t.filter((p) => Array.isArray(p) && num(p[0]) != null && num(p[1]) != null).map((p) => [p[0], p[1]]) : []);
+const lic = (l) => (l ? { id: txt(l.id, 60), url: txt(l.url, 300) } : null);
+const calc = (c) => (c && Array.isArray(c.prof) ? { up: num(c.up), dn: num(c.dn), km: num(c.km), max: num(c.max), pays: txt(c.pays, 2), motif: txt(c.motif, 200) || null,
+  prof: c.prof.filter(Array.isArray).map((p) => p.map(Number)),
+  ter: c.ter && Array.isArray(c.ter.pas) ? { max: num(c.ter.max), p30: num(c.ter.p30), src: txt(c.ter.src, 400).replace(/[<>]/g, ''), pas: c.ter.pas.map((p) => ({ ...Object.fromEntries(['n', 'km0', 'km1', 'z0', 'z1', 'max', 'zone', 'long', 'lat', 'lon'].map((k) => [k, num(p[k])])), or: /^[NESW]{1,2}$/.test(p.or) ? p.or : 'N', niv: ['info', 'warn', 'hot'].includes(p.niv) ? p.niv : 'info' })) } : null } : null);
+
+export const jourVide = (titre = '') => ({ titre, texte: '', up: null, dn: null, km: null, max: null, cot: null, nuit: null, passages: [], topos: [], traces: [], origine: null, calc: null });
+
+// Remet un raid importé dans la forme attendue : un fichier reçu d'un autre n'est jamais pris tel quel.
+export function verifier(r) {
+  if (!r || !Array.isArray(r.options)) throw new Error('Ce fichier n\'est pas un raid exporté par l\'appli.');
+  return { id: /^[a-z0-9]{3,20}$/.test(r.id) ? r.id : nouvelId(), titre: txt(r.titre, 200), depart: /^\d{4}-\d\d-\d\d$/.test(r.depart) ? r.depart : '',
+    options: r.options.map((o) => ({ nom: txt(o.nom, 300), resume: txt(o.resume), glacier: !!o.glacier,
+      source: { type: ['camptocamp', 'gpx', 'manuel'].includes(o.source?.type) ? o.source.type : 'manuel', url: txt(o.source?.url, 300), licence: lic(o.source?.licence) },
+      jours: (Array.isArray(o.jours) ? o.jours : []).map((j) => ({ ...jourVide(txt(j.titre, 300)), texte: txt(j.texte), up: num(j.up), dn: num(j.dn), km: num(j.km), max: num(j.max), cot: txt(j.cot, 40) || null,
+        nuit: j.nuit?.nom ? { ...point(j.nuit), url: txt(j.nuit.url, 300), garde: typeof j.nuit.garde === 'boolean' ? j.nuit.garde : null } : null,
+        passages: (j.passages || []).map(point).filter((p) => p.lat != null && p.lon != null), topos: (j.topos || []).map((t) => ({ url: txt(t.url, 300), nom: txt(t.nom, 300) })),
+        traces: (j.traces || []).map(trace).filter((t) => t.length > 1), origine: j.origine ? { url: txt(j.origine.url, 300), nom: txt(j.origine.nom, 300), licence: lic(j.origine.licence) } : null, calc: calc(j.calc) })) })) };
+}

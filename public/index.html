@@ -1,0 +1,15 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Préparer un raid à ski</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..100,500..800&family=Source+Sans+3:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="moteur/theme.css"><link rel="stylesheet" href="appli.css"></head><body><div class="wrap appli">
+<header class="tete"><h1>Préparer un raid</h1><div class="outils"><label class="ch">Raid<select id="choix"></select></label><button class="s" id="neuf">Nouveau</button><button class="s" id="exporter">Exporter</button><label class="bt s">Importer<input type="file" id="importer" accept=".json,application/json"></label><button class="s" id="supprimer">Supprimer</button></div></header>
+<section class="card champs"><label class="ch large">Titre<input id="titre" maxlength="200" placeholder="Raid de Pâques"></label><label class="ch">Départ<input id="depart" type="date"></label></section>
+<section id="options"></section>
+<section class="card" id="ajout"><h2>Ajouter une option</h2>
+<fieldset class="seg3"><legend class="vh">Point de départ</legend><label><input type="radio" name="src" value="topo" checked>Lien de topo</label><label><input type="radio" name="src" value="gpx">GPX</label><label><input type="radio" name="src" value="main">À la main</label></fieldset>
+<form data-src="topo"><label class="ch large">Adresse d'un itinéraire camptocamp<input id="lien" inputmode="url" placeholder="https://www.camptocamp.org/routes/1621132"></label><button>Importer le topo</button></form>
+<form data-src="gpx" hidden><p>Un fichier par jour, ou un seul fichier à découper.</p><label class="bt">Choisir les GPX<input type="file" id="gpx" accept=".gpx,application/gpx+xml" multiple></label><div id="coupe" hidden></div></form>
+<form data-src="main" hidden><label class="ch large">Nom de l'option<input id="nom" maxlength="200" placeholder="Tour des Cerces"></label><label class="ch">Jours<input id="nj" type="number" min="1" max="15" value="3"></label><button>Créer les jours</button></form>
+<p id="etat" role="status"></p></section>
+<p class="fin"><a class="bt" id="voir" href="dossier">Voir le dossier</a></p>
+<p class="small">Les raids sont enregistrés sur cet appareil seulement. Exporte le fichier pour le partager.</p>
+</div><script type="module" src="appli.js"></script></body></html>
