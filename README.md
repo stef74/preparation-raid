@@ -39,4 +39,4 @@ Pour publier à chaque fusion : tableau de bord Cloudflare, Workers, importer ce
 
 ## Sources
 
-camptocamp (textes CC BY-SA, licence de chaque document affichée), refuges.info (CC BY-SA), IGN, swisstopo, Open-Meteo, OpenTopoMap. Gulliver et Skitour ne sont pas branchés : leurs conditions de réutilisation sont à confirmer.
+camptocamp (textes CC BY-SA, licence de chaque document affichée), refuges.info (CC BY-SA), IGN, swisstopo, Open-Meteo, OpenTopoMap. Skitour n'est pas branché : ses conditions de réutilisation sont à confirmer. Gulliver refuse l'import automatique et la reprise de ses contenus : liens directs vers les fiches seulement.
