@@ -38,7 +38,7 @@ const paragraphes = (t) => esc(t).split(/\n{2,}/).map((p) => `<p>${p.replace(/\n
 const licence = (o) => (o?.licence ? `Contributeurs camptocamp, <a href="${lien(o.licence.url)}" target="_blank" rel="noopener">${esc(o.licence.id)}</a>.` : '');
 
 function descriptif(j, o) {
-  const m = (j.ia || []).filter((c) => NOMS_IA[c]).map((c) => NOMS_IA[c]), t = j.texte ? paragraphes(j.texte) + (o.source.type === 'camptocamp' ? `<p class="small">${licence(o.source)}</p>` : '') : '';
+  const m = (j.ia || []).filter((c) => NOMS_IA[c]).map((c) => NOMS_IA[c]), t = j.texte ? paragraphes(j.texte) + (o.source.type === 'camptocamp' && !j.ia?.includes('texte') ? `<p class="small">${licence(o.source)}</p>` : '') : '';
   return `${j.ia?.includes('texte') ? `<div class="ia">${IA}${t}</div>` : t}${m.length ? `<p class="small">${IA} Proposé par une IA, à vérifier : ${m.join(', ')}.</p>` : ''}`;
 }
 
