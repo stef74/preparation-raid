@@ -24,7 +24,9 @@
 .jour .corps{display:grid;gap:12px;padding:12px 0 18px}.jour .ligne{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.jour .ligne .ch{flex:1 1 110px}.jour .ligne .ch.large{flex-basis:240px}
 .avis{margin:8px 0;padding:10px 14px 10px 30px;background:var(--warn-bg);border-radius:5px;font-size:14.5px}
 .nuits{display:grid;margin:10px 0}#coupe{flex-basis:100%}
+#annonce:empty,#partage-etat:empty{display:none}#annonce{font-weight:600}#partage p{margin:0 0 10px}#partage .ligne{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
 #etat{margin:12px 0 0}#etat:empty{display:none}#etat.erreur{color:var(--hot);font-weight:600}
 .fin{margin:0}.retour{margin:0}
 .desc p{margin:0 0 8px;overflow-wrap:anywhere}
 @media(max-width:640px){.tete .ch{flex-basis:100%}.fin .bt{width:100%}.option>header{grid-template-columns:auto minmax(0,1fr)}.option>header button{grid-column:1/-1}}
+.ed-b{justify-self:start;width:auto}

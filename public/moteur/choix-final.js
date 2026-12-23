@@ -60,7 +60,7 @@ const dh=t=>new Date(t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',ho
 const ROSE=['N','NE','E','SE','S','SO','O','NO'],dir=d=>ROSE[Math.round(d/45)%8];
 const cJour=j=>j.raf>=SEUILS.raf.hot||j.p75>=SEUILS.cm.hot?'hot':j.raf>=SEUILS.raf.warn||j.p75>=SEUILS.cm.warn?'warn':'ok';
 /* saisies faites sur la page (edition.js) ou importées (saisies.js) : la plus récente par nuit compte dans l'avis, l'auteur et la date ne s'affichent que dans les fiches de jour et l'onglet Hébergements */
-const saisie=window.saisieNuit=(r,d)=>(window.SAISIES||[]).filter(x=>x&&x.r===r.id&&x.iso===d.iso&&['ok','warn','hot'].includes(x.fc)).sort((a,b)=>new Date(b.le)-new Date(a.le))[0];
+const saisie=window.saisieNuit=(r,d)=>(window.SAISIES||[]).filter(x=>x&&x.r===r.id&&x.iso===(d.nuitIso||d.iso)&&['ok','warn','hot'].includes(x.fc)).sort((a,b)=>new Date(b.le)-new Date(a.le))[0];
 const SF={ok:'avec place',warn:'à confirmer',hot:'sans place'};
 window.saisieTxt=x=>`<span class="cx-sa ${x.fc}">Saisi par ${esc(x.par||'un participant')}, ${dh(x.le)} : ${SF[x.fc]}${x.t?`, ${esc(x.t)}`:''}</span>`;
 const criteres=(r,o)=>{const c={};

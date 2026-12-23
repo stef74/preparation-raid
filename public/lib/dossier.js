@@ -44,7 +44,7 @@ function jour(j, k, o, depart, img) {
   return {
     id: `j${k + 1}`, n: `J${k + 1}`, date: d ? jourFr(d) : `jour ${k + 1}`, t: esc(j.titre), up: valeur(j, 'up'), dn: valeur(j, 'dn'), km: valeur(j, 'km'), max: valeur(j, 'max'), cot: j.cot ? esc(j.cot) : null,
     diff: [], desc: j.texte ? paragraphes(j.texte) + (o.source.type === 'camptocamp' ? `<p class="small">${licence(o.source)}</p>` : '') : '',
-    night: !der && j.nuit?.nom ? `n${k}` : undefined, bera: bulletins(j.calc?.pays).map((_, i) => i), topo,
+    night: !der && j.nuit?.nom ? `n${k}` : undefined, nuitIso: d ? d.toLocaleDateString('sv-SE') : undefined, bera: bulletins(j.calc?.pays).map((_, i) => i), topo,
     mb: P.filter((p) => p.alt).map((p) => [esc(p.nom), p.lat, p.lon, p.alt]),
     tracks: j.traces.map((pts, i) => ({ pts, c: '--a', dash: i || !fiable.ok ? 1 : undefined })), pins,
     map: img, mapNote: img?.note, prof: j.calc?.prof || undefined, ter: j.calc?.ter || undefined,
