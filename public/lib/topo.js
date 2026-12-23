@@ -98,7 +98,7 @@ export async function depuisCamptocamp(id, lire) {
     // Le titre l'emporte sur un refuge cité au fil du texte.
     if (!nuit && !der) nuit = but ? { nom: but } : h2.at(-1) || null;
     const j = { titre: b.entete.length > 160 ? (nuit ? `Vers ${nuit.nom}` : `Jour ${b.n}`) : titre,
-      texte: texteSimple(b.entete.length > 160 || titre.endsWith('…') ? tout : b.texte), up: denivele(tout), dn: denivele(tout, '-'), max: null, cot: null, km: null,
+      texte: texteSimple(b.entete.length > 160 || titre.endsWith('…') ? tout : b.texte).replace(/^[\s:–—-]+/, ''), up: denivele(tout), dn: denivele(tout, '-'), max: null, cot: null, km: null,
       nuit: nuit && { nom: nuit.nom, lat: nuit.lat ?? null, lon: nuit.lon ?? null, alt: nuit.alt ?? null, url: nuit.id ? `https://www.camptocamp.org/waypoints/${nuit.id}` : '' },
       passages: cites(tout, topo.points).filter((p) => !HUTTES.has(p.type) && p.type !== 'virtual').map(({ nom, lat, lon, alt }) => ({ nom, lat, lon, alt })),
       topos: liens(tout).map((n) => ({ url: url(n), nom: `Itinéraire ${n}` })), traces: [], origine: null };

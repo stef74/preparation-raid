@@ -60,3 +60,8 @@ test('arrivée, liens et adresse', () => {
   assert.equal(numeroCamptocamp('https://www.camptocamp.org/routes/1621132/fr/tour'), 1621132);
   assert.equal(numeroCamptocamp('https://exemple.org/routes/1621132'), null);
 });
+
+test('la description d’un jour ne commence pas par la ponctuation du topo', async () => {
+  const { option } = await depuisCamptocamp(1621132, async (id) => (id === 1621132 ? cerces : etape(id)));
+  for (const j of option.jours) assert.doesNotMatch(j.texte, /^[\s:–—-]/);
+});
