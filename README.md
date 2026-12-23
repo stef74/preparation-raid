@@ -11,18 +11,21 @@ Appli web pour préparer un raid à ski : on part d'un topo camptocamp, d'un GPX
 
 - **Neige, météo, bulletins** : à partir de 10 jours avant le départ, chargés à l'ouverture du dossier.
 
-Les raids restent dans le navigateur (localStorage). « Exporter » donne un fichier à partager.
+- **Partage** : un lien secret par raid. Ceux qui l'ont voient le dossier et modifient les places des refuges, sans compte.
+
+Sans partage, les raids restent dans le navigateur (localStorage). « Exporter » donne un fichier.
 
 ## Organisation
 
 | Dossier | Rôle |
 |---|---|
+| `src/partage.js` | Raids partagés : un objet Durable par raid |
 | `src/worker.js` | Relais Cloudflare : lit un itinéraire camptocamp par son numéro et les stations de neige suisses par leur code, rien d'autre |
 | `public/lib/` | Règles et calculs, sans dépendance |
 | `public/moteur/` | Moteur d'affichage, copié du gabarit de dossier CAF |
 | `outils/` | Schéma du moteur et scripts Python du gabarit |
 
-Retouches du moteur par rapport au gabarit, à reporter si le gabarit évolue : fond de carte en `blob:`, chiffres absents masqués, carte « Description » (`day.desc`), « Difficultés » masquée si vide, pastille gardé/autonomie facultative, barre « textes IA » masquée par `DOS.sansIA`, nombre de jours compté même sans D+, tableau « Conditions » sur l'accueil quand il n'y a qu'une option, images du tableau lues dans `moteur/`, situations avalancheuses présentées comme lues dans le bulletin, page Météo qui commence par les prévisions et sans tableau vide.
+Retouches du moteur par rapport au gabarit, à reporter si le gabarit évolue : fond de carte en `blob:`, chiffres absents masqués, carte « Description » (`day.desc`), « Difficultés » masquée si vide, pastille gardé/autonomie facultative, barre « textes IA » masquée par `DOS.sansIA`, nombre de jours compté même sans D+, tableau « Conditions » sur l'accueil quand il n'y a qu'une option, images du tableau lues dans `moteur/`, situations avalancheuses présentées comme lues dans le bulletin, page Météo qui commence par les prévisions et sans tableau vide, date de la nuit lue dans `nuitIso` pour les saisies.
 
 ## Pentes
 
@@ -34,6 +37,15 @@ Même méthode que `outils/pentes_jour.py`. Aucune pente n'est donnée si la tra
 - **Neige au sol** (`stations.js`) : postes et nivôses Météo-France, avec 1 à 2 jours de retard, et stations du SLF par le relais. Jusqu'à 4 stations au-dessus de 1 800 m, à moins de 20 km. Pas de station italienne.
 - **Bulletins** (`bulletins.js`) : niveaux, seuil, orientations et situations au format européen. Le texte n'est pas repris, il est en lien. Si plusieurs zones sont traversées, le tableau prend la plus dangereuse. Météo-France ne donne pas les situations dans ce format.
 - **MRP** : seule méthode de risque, à partir de 48 h avant chaque jour, si le nombre de personnes est renseigné.
+
+## Partage et places des refuges
+
+- Le lien contient un numéro secret de 128 bits : l'avoir suffit pour lire le raid et saisir une place. Changer ou effacer le raid demande une clé, gardée sur l'appareil de l'auteur, jamais dans l'export.
+- Une saisie est rattachée à l'option, à la date et au refuge. Si l'étape change, elle n'est plus affichée. Elle remplace l'info trouvée dans le compte des nuits, sans l'effacer.
+- Si deux personnes modifient la même nuit, la seconde voit la saisie de la première avant d'enregistrer.
+- Les saisies des autres arrivent toutes les 20 secondes, page ouverte. L'auteur modifie son raid : il est renvoyé tout seul.
+- Effacement automatique trois mois après le départ ou la dernière modification. 1,5 Mo par raid, 30 écritures par minute et par adresse.
+- Chaque adresse d'essai a son propre stockage : un raid partagé là n'existe pas sur l'appli en ligne.
 
 ## Lancer et publier
 

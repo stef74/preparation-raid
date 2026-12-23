@@ -4,5 +4,9 @@
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
-  "previews": {}
+  // Raids partagés : un objet par raid, créé et isolé par adresse d'essai sans réglage à la main.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Partage"] }],
+  // 30 écritures par minute et par adresse.
+  "ratelimits": [{ "name": "FREIN", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
+  "previews": { "ratelimits": [{ "name": "FREIN", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } }] }
 }

@@ -2,8 +2,11 @@
 const CLE = 'preparation-raid';
 export const nouvelId = () => Math.random().toString(36).slice(2, 9);
 export function lireRaids() {
-  try { const r = JSON.parse(localStorage.getItem(CLE)); return Array.isArray(r) ? r.flatMap((x) => { try { return [verifier(x)]; } catch { return []; } }) : []; } catch { return []; }
+  try { const r = JSON.parse(localStorage.getItem(CLE)); return Array.isArray(r) ? r.flatMap((x) => { try { return [{ ...verifier(x), ...partage(x) }]; } catch { return []; } }) : []; } catch { return []; }
 }
+// Le lien de partage et sa clé ne sortent jamais avec le raid : ni dans l'export, ni dans la copie envoyée au serveur.
+const HEX = /^[0-9a-f]{32}$/;
+const partage = ({ partage: p }) => (HEX.test(p?.id) && HEX.test(p?.cle) ? { partage: { id: p.id, cle: p.cle, du: !!p.du } } : {});
 export const ecrireRaids = (raids) => localStorage.setItem(CLE, JSON.stringify(raids));
 
 const txt = (v, n = 20000) => (typeof v === 'string' ? v.slice(0, n) : '');
@@ -17,14 +20,18 @@ const calc = (c) => (c && Array.isArray(c.prof) ? { up: num(c.up), dn: num(c.dn)
 
 export const jourVide = (titre = '') => ({ titre, texte: '', up: null, dn: null, km: null, max: null, cot: null, nuit: null, passages: [], topos: [], traces: [], origine: null, calc: null });
 
+const numero = (v) => (typeof v === 'string' && /^[a-z0-9]{3,20}$/.test(v) ? v : nouvelId());
+// Chaque option garde son numéro quand l'ordre change : les places saisies y sont rattachées.
+const distincts = (L) => { const vus = new Set(); for (const o of L) { if (vus.has(o.id)) o.id = nouvelId(); vus.add(o.id); } return L; };
+
 // Remet un raid importé dans la forme attendue : un fichier reçu d'un autre n'est jamais pris tel quel.
 export function verifier(r) {
   if (!r || !Array.isArray(r.options)) throw new Error('Ce fichier n\'est pas un raid exporté par l\'appli.');
-  return { id: /^[a-z0-9]{3,20}$/.test(r.id) ? r.id : nouvelId(), titre: txt(r.titre, 200), depart: /^\d{4}-\d\d-\d\d$/.test(r.depart) ? r.depart : '', groupe: num(r.groupe) >= 1 && num(r.groupe) <= 30 ? Math.round(r.groupe) : null,
-    options: r.options.map((o) => ({ nom: txt(o.nom, 300), resume: txt(o.resume), glacier: !!o.glacier,
+  return { id: numero(r.id), titre: txt(r.titre, 200), depart: /^\d{4}-\d\d-\d\d$/.test(r.depart) ? r.depart : '', groupe: num(r.groupe) >= 1 && num(r.groupe) <= 30 ? Math.round(r.groupe) : null,
+    options: distincts(r.options.map((o) => ({ id: numero(o.id), nom: txt(o.nom, 300), resume: txt(o.resume), glacier: !!o.glacier,
       source: { type: ['camptocamp', 'gpx', 'manuel'].includes(o.source?.type) ? o.source.type : 'manuel', url: txt(o.source?.url, 300), licence: lic(o.source?.licence) },
       jours: (Array.isArray(o.jours) ? o.jours : []).map((j) => ({ ...jourVide(txt(j.titre, 300)), texte: txt(j.texte), up: num(j.up), dn: num(j.dn), km: num(j.km), max: num(j.max), cot: txt(j.cot, 40) || null,
         nuit: j.nuit?.nom ? { ...point(j.nuit), url: txt(j.nuit.url, 300), garde: typeof j.nuit.garde === 'boolean' ? j.nuit.garde : null } : null,
         passages: (j.passages || []).map(point).filter((p) => p.lat != null && p.lon != null), topos: (j.topos || []).map((t) => ({ url: txt(t.url, 300), nom: txt(t.nom, 300) })),
-        traces: (j.traces || []).map(trace).filter((t) => t.length > 1), origine: j.origine ? { url: txt(j.origine.url, 300), nom: txt(j.origine.nom, 300), licence: lic(j.origine.licence) } : null, calc: calc(j.calc) })) })) };
+        traces: (j.traces || []).map(trace).filter((t) => t.length > 1), origine: j.origine ? { url: txt(j.origine.url, 300), nom: txt(j.origine.nom, 300), licence: lic(j.origine.licence) } : null, calc: calc(j.calc) })) }))) };
 }

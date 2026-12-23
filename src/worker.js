@@ -1,10 +1,11 @@
 // Relais : camptocamp et le SLF (stations de neige suisses) refusent les appels directs d'une page web, le Worker lit à sa place.
 // Il n'accepte que des numéros d'itinéraire et des codes de station, jamais une adresse libre.
 import { mince } from './c2c.js';
+import { json, Partage, routePartage } from './partage.js';
+
+export { Partage };
 
 const UN_JOUR = 86400;
-const json = (corps, statut = 200, cache = 'no-store') =>
-  new Response(JSON.stringify(corps), { status: statut, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': cache } });
 
 export async function lireItineraire(id, chercher = fetch) {
   for (let saut = 0; saut < 3; saut++) {
@@ -37,8 +38,12 @@ export async function mesureSlf(code, chercher = fetch) {
 }
 
 export default {
-  async fetch(requete, env) {
+  async fetch(requete, env, ctx) {
     const { pathname } = new URL(requete.url);
+    if (pathname.startsWith('/api/partage')) {
+      const r = await routePartage(requete, pathname, ctx.exports.Partage, env.FREIN);
+      if (r) return r;
+    }
     const m = pathname.match(/^\/api\/topo\/camptocamp\/(\d{1,9})$/);
     if (m) {
       if (requete.method !== 'GET') return json({ erreur: 'Méthode non autorisée' }, 405);

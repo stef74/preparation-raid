@@ -1,10 +1,26 @@
-import { lireRaids } from './lib/stock.js';
+import { lireRaids, verifier } from './lib/stock.js';
+import { ouvrir } from './lib/partage.js';
+import { installerPlaces } from './lib/places.js';
 import { versDossier, pointsDuJour } from './lib/dossier.js';
 import { composer } from './lib/carte.js';
 import { chargerConditions, completer, message, periode, versChoix } from './lib/conditions.js';
 
-const id = new URLSearchParams(location.search).get('raid'), raid = lireRaids().find((r) => r.id === id);
-document.querySelector('#retour').href = `./?raid=${encodeURIComponent(id || '')}`;
+const Q = new URLSearchParams(location.search), id = Q.get('raid'), etat = document.querySelector('#conditions'), annonce = document.querySelector('#annonce');
+const annoncer = (t) => { annonce.textContent = t; };
+const redessiner = () => { const y = scrollY; dispatchEvent(new HashChangeEvent('hashchange')); scrollTo(0, y); };
+
+// Deux entrées : `raid`, enregistré sur cet appareil, ou `partage`, reçu par un lien. L'auteur voit aussi les places saisies.
+let raid = lireRaids().find((r) => r.id === id), absent = 'Ce raid n\'est pas enregistré sur cet appareil.', partage = null;
+const lien = raid?.partage?.id || (/^[0-9a-f]{32}$/.test(Q.get('partage')) ? Q.get('partage') : null);
+if (lien) try {
+  const p = await ouvrir(lien);
+  partage = { id: lien, places: p.places, version: raid ? 0 : p.v };
+  if (!raid) raid = { ...verifier(p.raid), id: lien.slice(0, 20) };
+} catch (e) { if (raid) annoncer(`Places des refuges non lues : ${e.message}`); else absent = e.message; }
+else if (Q.has('partage')) absent = 'Ce lien de partage est incomplet.';
+const retour = document.querySelector('#retour');
+retour.href = `./?raid=${encodeURIComponent(id || '')}`;
+if (Q.has('partage')) retour.parentElement.hidden = true;
 const script = (src) => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ko; document.body.append(s); });
 
 // Une demi-heure en mémoire : passer de l'éditeur au dossier ne relance pas les services.
@@ -17,7 +33,7 @@ async function conditions(r) {
 }
 
 if (!raid || !raid.options.some((o) => o.jours.length)) {
-  document.querySelector('#main').textContent = raid ? 'Ce raid n\'a pas encore d\'étape.' : 'Ce raid n\'est pas enregistré sur cet appareil.';
+  document.querySelector('#main').textContent = raid ? 'Ce raid n\'a pas encore d\'étape.' : absent;
 } else {
   raid.options = raid.options.filter((o) => o.jours.length);
   const cartes = await Promise.all(raid.options.map(async (o) => {
@@ -28,17 +44,17 @@ if (!raid || !raid.options.some((o) => o.jours.length)) {
   }));
   window.DOS = versDossier(raid, cartes);
   window.CHOIX = null;
+  if (partage) installerPlaces({ ...partage, raid, D: window.DOS, redessiner, annoncer });
   await script('moteur/groupe.js');
   await script('moteur/choix-final.js');
   await script('moteur/app.js');
   // Le dossier s'affiche d'abord, les conditions le complètent quand elles arrivent.
-  const etat = document.querySelector('#conditions');
   if (periode(raid).etat === 'ok') etat.textContent = 'Lecture de la météo, de la neige et des bulletins…';
   try {
-    const C = await conditions(raid), y = scrollY;
+    const C = await conditions(raid);
     completer(window.DOS, C);
     window.CHOIX = versChoix(raid, C);
-    if (window.CHOIX) { dispatchEvent(new HashChangeEvent('hashchange')); scrollTo(0, y); }
+    if (window.CHOIX) redessiner();
     etat.textContent = message(C);
   } catch (e) { console.error(e); etat.textContent = 'Météo, neige et bulletins indisponibles pour le moment.'; }
 }

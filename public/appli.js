@@ -5,6 +5,7 @@ import { refugesProches } from './lib/refuges.js';
 import { calculerProfil } from './lib/profil.js';
 import { controleTrace, cumul } from './lib/geo.js';
 import { esc, lettre, totaux, valeur } from './lib/dossier.js';
+import { partager, renvoyer, arreter, adresse } from './lib/partage.js';
 import { lireRaids, ecrireRaids, verifier, nouvelId, jourVide } from './lib/stock.js';
 
 const $ = (s) => document.querySelector(s), COUL = ['--a', '--b', '--c', '--d'];
@@ -14,7 +15,7 @@ const neuf = () => { const r = { id: nouvelId(), titre: '', depart: '', options:
 let raid = raids.find((r) => r.id === new URLSearchParams(location.search).get('raid')) || raids.at(-1) || neuf();
 
 const dire = (t = '', erreur = false) => { $('#etat').textContent = t; $('#etat').classList.toggle('erreur', erreur); };
-const garder = () => { try { ecrireRaids(raids); return true; } catch { dire('Plus de place sur cet appareil : exporte puis supprime un ancien raid.', true); return false; } };
+const garder = (r = raid) => { if (r.partage) { r.partage.du = true; envoyerBientot(r); } try { ecrireRaids(raids); return true; } catch { dire('Plus de place sur cet appareil : exporte puis supprime un ancien raid.', true); return false; } };
 
 /* ---------- affichage ---------- */
 const chiffre = (l, j, k, u) => { const c = j.calc?.[k]; return `<label class="ch">${l}<input type="number" min="0" step="any" data-k="${k}" value="${j[k] ?? ''}" placeholder="${c != null ? `${k === 'km' ? c : Math.round(c)} (trace)` : u}"></label>`; };
@@ -35,18 +36,55 @@ const bilan = (o) => { const T = totaux(o); return [`${T.jours} jour${T.jours > 
 function dessiner() {
   $('#choix').innerHTML = raids.map((r) => `<option value="${r.id}"${r === raid ? ' selected' : ''}>${esc(r.titre) || 'Raid sans titre'}</option>`).join('');
   $('#titre').value = raid.titre; $('#depart').value = raid.depart; $('#groupe').value = raid.groupe || ''; $('#voir').href = `dossier?raid=${raid.id}`; $('#voir').hidden = !raid.options.length;
+  dessinerPartage();
   $('#options').innerHTML = raid.options.map((o, i) => `<section class="card option" data-o="${i}" style="--oc:var(${COUL[i % 4]})"><header><span class="lt" aria-hidden="true">${lettre(i)}</span><label class="ch large">Option ${lettre(i)}<input data-k="nom" maxlength="300" value="${esc(o.nom)}"></label><button class="s" data-a="oter">Retirer l'option</button></header>
 <p class="bilan">${bilan(o)}</p>${o.avis?.length ? `<ul class="avis">${o.avis.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}${o.jours.map((j, k) => jourHtml(j, k, o.jours.length, i)).join('')}${aCalculer(o) ? `<p><button data-a="calcul">Calculer profils et pentes (${aCalculer(o)} j)</button></p>` : ''}</section>`).join('');
 }
 
+/* ---------- partage ---------- */
+// Un raid partagé est renvoyé tout seul deux secondes après la dernière modification.
+const minuteries = new Map(), envois = new Map();
+const direPartage = (t = '', erreur = false) => { $('#partage-etat').textContent = t; $('#partage-etat').classList.toggle('erreur', erreur); };
+function envoyerBientot(r) { clearTimeout(minuteries.get(r)); minuteries.set(r, setTimeout(() => envoyer(r), 2000)); if (r === raid) direPartage('Modifications à envoyer…'); }
+async function envoyer(r) {
+  clearTimeout(minuteries.get(r));
+  if (envois.get(r)) { envoyerBientot(r); return; }
+  if (!r.partage) return;
+  const dit = (...a) => { if (r === raid) direPartage(...a); };
+  envois.set(r, true); r.partage.du = false;
+  try { await renvoyer(r); dit(r.partage?.du ? 'Modifications à envoyer…' : 'À jour pour tous.'); } catch (e) {
+    if (r.partage) r.partage.du = true;
+    dit(e.statut === 404 ? 'Ce partage a été effacé. Arrête-le puis partage à nouveau.' : `Modifications pas encore envoyées : ${e.message}`, true);
+  }
+  envois.delete(r);
+  try { ecrireRaids(raids); } catch { /* déjà signalé par garder() */ }
+}
+function dessinerPartage() {
+  const p = raid.partage; $('#partage').hidden = !raid.options.length;
+  $('#partage-corps').innerHTML = p ? `<p>Tous ceux qui ont ce lien voient le raid et peuvent modifier les places des refuges, sans compte.</p><div class="ligne"><label class="ch large">Lien<input readonly id="lien-partage" value="${esc(adresse(p.id))}"></label><button data-p="copier">Copier le lien</button><button class="s" data-p="arreter">Arrêter le partage</button></div>`
+    : '<p>Crée un lien : ceux qui l\'ont voient le raid et peuvent modifier les places des refuges, sans compte. Le raid est alors enregistré en ligne, et effacé trois mois après le départ ou la dernière modification.</p><button data-p="partager">Créer le lien</button>';
+}
+let surArret = false;
+$('#partage-corps').addEventListener('click', async (e) => {
+  const a = e.target.dataset.p, r = raid; if (!a) return;
+  if (a === 'copier') { const c = $('#lien-partage'); try { await navigator.clipboard.writeText(c.value); direPartage('Lien copié.'); } catch { c.select(); direPartage('Copie refusée : copie le lien sélectionné.'); } return; }
+  if (a === 'arreter' && !surArret) { surArret = true; e.target.textContent = 'Confirmer : effacer le lien et les places'; setTimeout(() => { surArret = false; if (e.target.isConnected) e.target.textContent = 'Arrêter le partage'; }, 4000); return; }
+  e.target.disabled = true; surArret = false;
+  try {
+    if (a === 'partager') { direPartage('Création du lien…'); const { id, cle } = await partager(r); r.partage = { id, cle, du: false }; ecrireRaids(raids); if (r === raid) direPartage('Lien créé.'); }
+    else { try { await arreter(r.partage); } catch (x) { if (x.statut !== 404) throw x; } clearTimeout(minuteries.get(r)); delete r.partage; ecrireRaids(raids); if (r === raid) direPartage('Partage arrêté.'); }
+    if (r === raid) dessinerPartage();
+  } catch (x) { if (r === raid) direPartage(x.message, true); e.target.disabled = false; }
+});
+
 /* ---------- options ---------- */
 async function calculer(o) {
-  const L = o.jours.filter((j) => j.traces.length && !j.calc && controleTrace(j.traces[0]).ok), rates = [];
+  const r = raids.find((x) => x.options.includes(o)), L = o.jours.filter((j) => j.traces.length && !j.calc && controleTrace(j.traces[0]).ok), rates = [];
   for (const [n, j] of L.entries()) {
     dire(`Profil et pentes : jour ${n + 1} sur ${L.length}…`);
     const t = j.traces[0];
     try { const c = await calculerProfil(t); if (j.traces[0] === t) j.calc = c; } catch (e) { rates.push(e.message); }
-    garder(); dessiner();
+    garder(r); dessiner();
   }
   dire(rates.length ? `Calcul impossible pour ${rates.length} jour${rates.length > 1 ? 's' : ''} : ${rates[0]}. Relance le calcul plus tard.` : L.length ? 'Profils et pentes calculés.' : '', !!rates.length);
 }
@@ -129,12 +167,14 @@ async function validerCoupe() {
 $('#titre').addEventListener('input', (e) => { raid.titre = e.target.value; garder(); $('#choix').selectedOptions[0].textContent = raid.titre || 'Raid sans titre'; });
 $('#groupe').addEventListener('input', (e) => { const n = Math.round(+e.target.value); raid.groupe = n >= 1 && n <= 30 ? n : null; garder(); });
 $('#depart').addEventListener('input', (e) => { raid.depart = e.target.value; garder(); });
-$('#choix').addEventListener('change', (e) => { raid = raids.find((r) => r.id === e.target.value); ouvert = null; dire(); dessiner(); });
-$('#neuf').addEventListener('click', () => { raid = neuf(); garder(); dire(); dessiner(); $('#titre').focus(); });
+$('#choix').addEventListener('change', (e) => { raid = raids.find((r) => r.id === e.target.value); ouvert = null; dire(); direPartage(); dessiner(); });
+$('#neuf').addEventListener('click', () => { raid = neuf(); garder(); dire(); direPartage(); dessiner(); $('#titre').focus(); });
 let sur = null;
-$('#supprimer').addEventListener('click', (e) => {
-  if (sur !== raid.id) { sur = raid.id; e.target.textContent = 'Confirmer la suppression'; setTimeout(() => { sur = null; e.target.textContent = 'Supprimer'; }, 4000); return; }
-  raids = raids.filter((r) => r !== raid); raid = raids.at(-1) || neuf(); sur = null; e.target.textContent = 'Supprimer'; garder(); dessiner();
+$('#supprimer').addEventListener('click', async (e) => {
+  if (sur !== raid.id) { sur = raid.id; e.target.textContent = raid.partage ? 'Confirmer : raid et lien effacés' : 'Confirmer la suppression'; setTimeout(() => { sur = null; e.target.textContent = 'Supprimer'; }, 4000); return; }
+  const parti = raid;
+  if (parti.partage) { clearTimeout(minuteries.get(parti)); try { await arreter(parti.partage); } catch (x) { if (x.statut !== 404) { dire(`Suppression impossible, le partage n'a pas pu être effacé : ${x.message}`, true); return; } } }
+  raids = raids.filter((r) => r !== parti); direPartage(); raid = raids.at(-1) || neuf(); sur = null; e.target.textContent = 'Supprimer'; garder(); dessiner();
 });
 $('#exporter').addEventListener('click', () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(raid)], { type: 'application/json' }));
@@ -196,3 +236,5 @@ $('#options').addEventListener('change', async (e) => {
   } catch (x) { dire(`${f.name} : ${x.message}`, true); }
 });
 dessiner();
+// Modifications restées sur l'appareil à la dernière visite.
+raids.filter((r) => r.partage?.du).forEach(envoyer);
