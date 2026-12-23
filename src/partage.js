@@ -1,6 +1,7 @@
 // Raids partagés. Un objet Durable par partage : le raid, sa clé de modification et les places saisies par les participants.
 // Lire et saisir une place : il suffit d'avoir le lien. Changer ou effacer le raid : il faut la clé, gardée sur l'appareil de l'auteur.
 import { verifier } from '../public/lib/stock.js';
+import { appliquer } from './ia.js';
 
 export const json = (corps, statut = 200, cache = 'no-store') =>
   new Response(JSON.stringify(corps), { status: statut, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': cache } });
@@ -27,8 +28,11 @@ export function lireSaisie(x) {
 }
 const cleNuit = (s) => `${s.o}|${s.iso}|${s.ref}`;
 
+const LOURD = 'Ce raid est trop lourd pour être partagé. Retire une option ou allège les GPX.';
+const tete = (r, n) => r.headers.get(n) || '';
+
 export class Partage {
-  constructor(ctx) { this.s = ctx.storage; }
+  constructor(ctx) { this.s = ctx.storage; this.file = Promise.resolve(); }
 
   async garder(raid) {
     // Le raid s'efface trois mois après le départ ou la dernière modification.
@@ -38,44 +42,69 @@ export class Partage {
 
   async alarm() { await this.s.deleteAll(); }
 
+  // Une demande à la fois : deux écritures ne se marchent jamais dessus.
   async fetch(requete) {
-    const quoi = new URL(requete.url).pathname.slice(1), M = requete.method, infos = await this.s.get('infos');
-    if (M === 'POST' && quoi === 'raid') {
-      if (infos) return non(409, 'Ce partage existe déjà.');
-      return this.ecrire(requete, { cle: await empreinte(requete.headers.get('x-cle')), v: 0 });
-    }
+    const quoi = new URL(requete.url).pathname.slice(1), corps = ['POST', 'PUT'].includes(requete.method) ? await lire(requete, quoi === 'places' ? 4000 : MAX) : {};
+    if (corps.trop) return non(413, LOURD);
+    const tour = this.file.then(() => this.traiter(requete, quoi, corps.v));
+    this.file = tour.catch(() => {});
+    return tour;
+  }
+
+  async raid() { return JSON.parse(new TextDecoder().decode(await this.s.get('raid'))); }
+
+  async traiter(requete, quoi, v) {
+    const M = requete.method, infos = await this.s.get('infos'), cle = await empreinte(tete(requete, 'x-cle'));
+    if (M === 'POST' && quoi === 'raid') return infos ? non(409, 'Ce partage existe déjà.') : this.ecrire(v, { cle, v: 0 });
     if (!infos) return non(404, 'Ce partage n\'existe pas ou plus.');
     if (quoi === 'places') {
       if (M === 'GET') return json({ v: infos.v, places: (await this.s.get('places')) || [] });
-      if (M === 'PUT') return this.saisir(requete, infos);
+      if (M === 'PUT') return this.saisir(v, infos);
     }
-    if (quoi === 'raid') {
-      if (M === 'GET') return json({ v: infos.v, maj: infos.maj, raid: JSON.parse(new TextDecoder().decode(await this.s.get('raid'))), places: (await this.s.get('places')) || [] });
-      if (M === 'PUT' || M === 'DELETE') {
-        if (await empreinte(requete.headers.get('x-cle') || '') !== infos.cle) return non(403, 'Seul l\'auteur du partage peut le modifier.');
-        if (M === 'PUT') return this.ecrire(requete, infos);
-        await this.s.deleteAlarm(); await this.s.deleteAll();
-        return json({ ok: true });
+    if (quoi === 'raid' && M === 'GET') return json({ v: infos.v, maj: infos.maj, raid: await this.raid(), places: (await this.s.get('places')) || [] });
+    // L'IA a sa propre clé : lire, ajouter une option, compléter un jour. Ni effacer, ni changer le reste.
+    if (quoi === 'ia') {
+      if (!infos.ia || infos.ia !== cle) return non(403, 'Ce lien privé n\'est plus valable. Demande-en un nouveau dans l\'appli.');
+      if (M === 'GET') return json({ v: infos.v, raid: await this.raid(), places: (await this.s.get('places')) || [] });
+      if (M === 'POST') {
+        const raid = await this.raid();
+        let fait;
+        try { fait = appliquer(raid, v); } catch (e) { return non(400, e.message); }
+        const r = await this.ecrire(raid, infos);
+        return r.ok ? json({ ...(await r.json()), ...fait }) : r;
       }
+    }
+    if (['raid', 'acces-ia'].includes(quoi) && ['PUT', 'DELETE'].includes(M)) {
+      if (cle !== infos.cle) return non(403, 'Seul l\'auteur du partage peut le modifier.');
+      if (quoi === 'acces-ia') {
+        const neuve = M === 'PUT' ? secret() : null;
+        await this.s.put('infos', { ...infos, ia: neuve && await empreinte(neuve) });
+        return json({ cle: neuve });
+      }
+      if (M === 'PUT') {
+        const vu = tete(requete, 'x-version');
+        if (vu && Number(vu) !== infos.v) return non(409, 'Le raid a changé entre-temps.', { v: infos.v, raid: await this.raid() });
+        return this.ecrire(v, infos);
+      }
+      await this.s.deleteAlarm(); await this.s.deleteAll();
+      return json({ ok: true });
     }
     return non(405, 'Méthode non autorisée');
   }
 
-  async ecrire(requete, infos) {
-    const { v, trop } = await lire(requete, MAX);
-    if (trop) return non(413, 'Ce raid est trop lourd pour être partagé. Retire une option ou allège les GPX.');
+  async ecrire(v, infos) {
     let raid;
     try { raid = verifier(v); } catch (e) { return non(400, e.message); }
     const o = new TextEncoder().encode(JSON.stringify(raid));
-    if (o.byteLength > MAX) return non(413, 'Ce raid est trop lourd pour être partagé. Retire une option ou allège les GPX.');
+    if (o.byteLength > MAX) return non(413, LOURD);
     const suite = { ...infos, v: infos.v + 1, maj: new Date().toISOString(), depart: raid.depart };
     await this.s.put({ raid: o, infos: suite });
     await this.garder(raid);
     return json({ v: suite.v, maj: suite.maj });
   }
 
-  async saisir(requete, infos) {
-    const { v } = await lire(requete, 4000), s = lireSaisie(v);
+  async saisir(v, infos) {
+    const s = lireSaisie(v);
     if (!s) return non(400, 'Saisie illisible.');
     if (!s.par) return non(400, 'Indique ton prénom.');
     const L = (await this.s.get('places')) || [], k = cleNuit(s), avant = L.find((x) => cleNuit(x) === k), reste = L.filter((x) => x !== avant);
@@ -91,9 +120,9 @@ export class Partage {
 
 // `espace` : ctx.exports.Partage. `frein` : limite d'écritures par adresse, facultative.
 export async function routePartage(requete, chemin, espace, frein) {
-  const m = chemin.match(/^\/api\/partage(?:\/([0-9a-f]{32})(\/places)?)?$/);
+  const m = chemin.match(/^\/api\/partage(?:\/([0-9a-f]{32})(\/places|\/acces-ia)?)?$/);
   if (!m) return null;
-  const M = requete.method, [, id, places] = m;
+  const M = requete.method, [, id, suite] = m;
   if (M !== 'GET' && frein && !(await frein.limit({ key: requete.headers.get('cf-connecting-ip') || '?' })).success) return non(429, 'Trop d\'enregistrements d\'affilée. Réessaie dans une minute.');
   const vers = (n, quoi, entetes) => espace.get(espace.idFromName(n)).fetch(new Request(`https://partage/${quoi}`, { method: M, headers: entetes, body: M === 'GET' || M === 'DELETE' ? undefined : requete.body, duplex: 'half' }));
   if (!id) {
@@ -102,5 +131,5 @@ export async function routePartage(requete, chemin, espace, frein) {
     return r.ok ? json({ id: neuf, cle, ...(await r.json()) }, 201) : r;
   }
   if (M === 'POST') return non(405, 'Méthode non autorisée');
-  return vers(id, places ? 'places' : 'raid', { 'x-cle': requete.headers.get('x-cle') || '' });
+  return vers(id, suite ? suite.slice(1) : 'raid', { 'x-cle': tete(requete, 'x-cle'), 'x-version': tete(requete, 'x-version') });
 }

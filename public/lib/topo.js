@@ -60,7 +60,7 @@ export function cites(texte, points) {
     .sort((a, b) => a.pos - b.pos);
 }
 
-const joindre = (traces) => {
+export const joindre = (traces) => {
   const out = [];
   for (const t of traces) { const d = out.at(-1); if (d && dist(d.at(-1), t[0]) < 200) d.push(...t); else out.push([...t]); }
   return out.sort((a, b) => b.length - a.length);

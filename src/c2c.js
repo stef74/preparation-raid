@@ -36,3 +36,32 @@ export function mince(doc) {
     }),
   };
 }
+
+const JOUR = 86400, HOTE = 'https://api.camptocamp.org';
+async function demander(chemin, chercher, garde = JOUR) {
+  const r = await chercher(`${HOTE}/${chemin}`, { headers: { 'user-agent': 'preparation-raid/1.0', accept: 'application/json' }, cf: { cacheTtlByStatus: { '200-299': garde, '400-599': 0 }, cacheEverything: true } });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`camptocamp répond ${r.status}`);
+  return r.json();
+}
+// Un document fusionné renvoie seulement le numéro de celui qui le remplace.
+async function document(type, id, chercher) {
+  for (let saut = 0; saut < 3; saut++) {
+    const doc = await demander(`${type}/${id}`, chercher);
+    if (!doc?.redirects_to) return doc;
+    id = Number(doc.redirects_to);
+  }
+  return null;
+}
+export async function lireItineraire(id, chercher = fetch) { const d = await document('routes', id, chercher); return d && mince(d); }
+
+const lieu = (w) => { const p = geo(w.geometry?.geom), [lat, lon] = p ? versLatLon(p.coordinates) : [null, null]; return { id: w.document_id, nom: langue(w.locales).title || '', type: w.waypoint_type, alt: w.elevation ?? null, lat, lon }; };
+export async function lireLieu(id, chercher = fetch) { const d = await document('waypoints', id, chercher); return d && lieu(d); }
+
+const massif = (d) => (d.areas || []).filter((a) => a.area_type === 'range').map((a) => langue(a.locales).title).join(', ');
+// Recherche par nom : itinéraires à ski, ou lieux (refuges, cols, sommets).
+export async function chercherC2c(texte, type, chercher = fetch) {
+  const t = type === 'lieu' ? 'w' : 'r', j = await demander(`search?q=${encodeURIComponent(texte)}&t=${t}&limit=30&pl=fr`, chercher, 3600);
+  if (t === 'w') return (j?.waypoints?.documents || []).slice(0, 10).map((w) => { const { lat, lon, ...x } = lieu(w); return { ...x, massif: massif(w) }; });
+  return (j?.routes?.documents || []).filter((r) => r.activities?.includes('skitouring')).slice(0, 10).map((r) => { const l = langue(r.locales); return { id: r.document_id, titre: titre(l), resume: (l.summary || '').slice(0, 300), massif: massif(r), up: r.height_diff_up ?? null, max: r.elevation_max ?? null, cot: [r.ski_rating, r.ski_exposition].filter(Boolean).join(' ') || null, jours: r.durations || [], trace: !!r.geometry?.has_geom_detail }; });
+}

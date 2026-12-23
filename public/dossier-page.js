@@ -14,7 +14,9 @@ let raid = lireRaids().find((r) => r.id === id), absent = 'Ce raid n\'est pas en
 const lien = raid?.partage?.id || (/^[0-9a-f]{32}$/.test(Q.get('partage')) ? Q.get('partage') : null);
 if (lien) try {
   const p = await ouvrir(lien);
-  partage = { id: lien, places: p.places, version: raid ? 0 : p.v };
+  partage = { id: lien, places: p.places, version: p.v };
+  // L'IA a écrit depuis la dernière ouverture de l'éditeur : on montre la version en ligne.
+  if (raid && !raid.partage.du && raid.partage.v !== p.v) raid = { ...verifier(p.raid), id: raid.id };
   if (!raid) raid = { ...verifier(p.raid), id: lien.slice(0, 20) };
 } catch (e) { if (raid) annoncer(`Places des refuges non lues : ${e.message}`); else absent = e.message; }
 else if (Q.has('partage')) absent = 'Ce lien de partage est incomplet.';

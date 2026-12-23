@@ -31,8 +31,16 @@ export function totaux(o) {
 const BULLETINS = { FR: ['Météo-France, montagne', 'https://meteofrance.com/meteo-montagne'], CH: ['SLF, bulletin suisse', 'https://whiterisk.ch/fr/conditions'], IT: ['AINEVA, bulletins italiens', 'https://bollettini.aineva.it'] };
 const bulletins = (pays) => (pays === 'FR' || pays === 'CH' ? [BULLETINS[pays]] : Object.values(BULLETINS));
 
+// Marque posée sur tout ce que l'IA a écrit et que personne n'a repris.
+const IA = '<span class="ia-m" title="Écrit par une IA, à vérifier">✦ IA</span>';
+const NOMS_IA = { titre: 'titre', up: 'D+', dn: 'D−', km: 'distance', max: 'point haut', cot: 'cotation', nuit: 'nuit', passages: 'passages' };
 const paragraphes = (t) => esc(t).split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
 const licence = (o) => (o?.licence ? `Contributeurs camptocamp, <a href="${lien(o.licence.url)}" target="_blank" rel="noopener">${esc(o.licence.id)}</a>.` : '');
+
+function descriptif(j, o) {
+  const m = (j.ia || []).filter((c) => NOMS_IA[c]).map((c) => NOMS_IA[c]), t = j.texte ? paragraphes(j.texte) + (o.source.type === 'camptocamp' ? `<p class="small">${licence(o.source)}</p>` : '') : '';
+  return `${j.ia?.includes('texte') ? `<div class="ia">${IA}${t}</div>` : t}${m.length ? `<p class="small">${IA} Proposé par une IA, à vérifier : ${m.join(', ')}.</p>` : ''}`;
+}
 
 function jour(j, k, o, depart, img) {
   const d = dateJour(depart, k), fiable = j.traces.length && controleTrace(j.traces[0]), pas = j.calc?.ter?.pas || [], pins = [];
@@ -43,7 +51,7 @@ function jour(j, k, o, depart, img) {
   if (o.source.url && !topo.some((t) => t[0] === lien(o.source.url))) topo.unshift([lien(o.source.url), 'Topo du raid']);
   return {
     id: `j${k + 1}`, n: `J${k + 1}`, date: d ? jourFr(d) : `jour ${k + 1}`, t: esc(j.titre), up: valeur(j, 'up'), dn: valeur(j, 'dn'), km: valeur(j, 'km'), max: valeur(j, 'max'), cot: j.cot ? esc(j.cot) : null,
-    diff: [], desc: j.texte ? paragraphes(j.texte) + (o.source.type === 'camptocamp' ? `<p class="small">${licence(o.source)}</p>` : '') : '',
+    diff: [], desc: descriptif(j, o),
     night: !der && j.nuit?.nom ? `n${k}` : undefined, nuitIso: d ? d.toLocaleDateString('sv-SE') : undefined, bera: bulletins(j.calc?.pays).map((_, i) => i), topo,
     mb: P.filter((p) => p.alt).map((p) => [esc(p.nom), p.lat, p.lon, p.alt]),
     tracks: j.traces.map((pts, i) => ({ pts, c: '--a', dash: i || !fiable.ok ? 1 : undefined })), pins,
@@ -60,14 +68,14 @@ export function versDossier(raid, cartes = []) {
     const T = totaux(o), heb = {}, C = cartes[k] || {}, pays = [...new Set(o.jours.map((j) => j.calc?.pays).filter(Boolean))];
     o.jours.slice(0, -1).forEach((j, i) => { if (j.nuit?.nom) heb[`n${i}`] = { n: esc(j.nuit.nom), t: j.nuit.garde == null ? undefined : j.nuit.garde ? 'g' : 'a', i: j.nuit.alt ? `${nf(j.nuit.alt)} m.` : '', tel: [], web: j.nuit.url ? [['Fiche', lien(j.nuit.url)]] : [], todo: 'Gardiennage et places à vérifier' }; });
     const m = [pluriel(T.jours, 'jour'), T.up != null && `${nf(T.up)} m D+`, T.haut && `point haut ${nf(T.haut)} m`].filter(Boolean).join(' · ');
-    const nom = esc(o.nom), pts = o.jours.flatMap((j, i) => pointsDuJour(j, i === o.jours.length - 1));
+    const nom = esc(o.nom), res = o.ia?.includes('resume') ? `<span class="ia">${IA} ${esc(o.resume)}</span>` : `${o.ia?.includes('nom') ? `${IA} ` : ''}${esc(o.resume)}`, pts = o.jours.flatMap((j, i) => pointsDuJour(j, i === o.jours.length - 1));
     const fond = C.ensemble || (pts.length ? cadre(pts) : null);
     return {
-      id: `o${k + 1}`, k: lettre(k), c: COUL[k % 4], tab: esc(abrege(o.nom)) || `Option ${lettre(k)}`, t: nom, m: T.haut ? `Point haut ${nf(T.haut)} m` : '', p: esc(o.resume), title: nom, sub: m, lede: esc(o.resume), glacier: o.glacier, pays: pays.filter((p) => p !== 'XX'),
+      id: `o${k + 1}`, k: lettre(k), c: COUL[k % 4], tab: esc(abrege(o.nom)) || `Option ${lettre(k)}`, t: nom, m: T.haut ? `Point haut ${nf(T.haut)} m` : '', p: res, title: nom, sub: m, lede: res, glacier: o.glacier, pays: pays.filter((p) => p !== 'XX'),
       totals: [[String(T.jours), 'jours'], ...(T.up != null ? [[`${nf(T.up)} m`, 'D+']] : []), ...(T.haut ? [[`${nf(T.haut)} m`, 'point haut']] : [])],
       ov: fond ? { ...fond, tracks: o.jours.flatMap((j, i) => j.traces.slice(0, 1).map((t) => ({ pts: t, c: COUL[i % 4], dash: controleTrace(t).ok ? undefined : 1 }))), pins: o.jours.slice(0, -1).flatMap((j) => (j.nuit?.lat ? [[j.nuit.lat, j.nuit.lon, esc(j.nuit.nom)]] : [])) } : undefined,
       bul: Object.values(BULLETINS), heb, days: o.jours.map((j, i) => { const x = jour(j, i, o, raid.depart, C[i]); x.bera = bulletins(j.calc?.pays).map((b) => Object.values(BULLETINS).indexOf(b)); return x; }),
-      src: o.source.type === 'camptocamp' ? `Topo : <a href="${lien(o.source.url)}" target="_blank" rel="noopener">camptocamp</a>. ${licence(o.source)}` : o.source.type === 'gpx' ? 'Étapes tirées d\'un GPX.' : 'Étapes saisies à la main.',
+      src: o.source.type === 'camptocamp' ? `Topo : <a href="${lien(o.source.url)}" target="_blank" rel="noopener">camptocamp</a>. ${licence(o.source)}` : o.source.type === 'gpx' ? 'Étapes tirées d\'un GPX.' : o.source.type === 'ia' ? `Étapes écrites par une IA, à vérifier.${o.source.url ? ` Source : <a href="${lien(o.source.url)}" target="_blank" rel="noopener">topo</a>.` : ''}` : 'Étapes saisies à la main.',
     };
   });
   const fin = raid.options.length ? Math.max(...raid.options.map((o) => o.jours.length)) - 1 : 0, d = dateJour(raid.depart, 0), f = dateJour(raid.depart, fin);
@@ -75,8 +83,8 @@ export function versDossier(raid, cartes = []) {
   const pente = (r) => { const v = r.days.map((x) => x.ter?.max).filter((x) => x != null); return v.length === r.days.length ? `${Math.max(...v)}°` : v.length ? `≥ ${Math.max(...v)}° (${v.length} j sur ${r.days.length})` : 'non calculée'; };
   return {
     id: `raid-${raid.id}`, title: esc(raid.titre || 'Raid à ski'), sub, totals: [[String(raids.length), raids.length > 1 ? 'options' : 'option']], raids, coll: [],
-    // Aucun texte de cette version ne vient d'une IA : le moteur ne doit pas poser la marque « ✦ IA ».
-    sansIA: true, humain: ['lede', 'p', 'notes', 'key', 'diff', 'aval', 'rep', 'logi', 'ana', 'att', 'lg'],
+    // Le moteur ne pose pas lui-même la marque « ✦ IA » : elle est mise ici, champ par champ, sur ce que l'IA a écrit.
+    sansIA: true, avecIA: raid.options.some((o) => o.ia?.length || o.jours.some((j) => j.ia?.length)), humain: ['lede', 'p', 'notes', 'key', 'diff', 'aval', 'rep', 'logi', 'ana', 'att', 'lg'],
     cmp: { h: ['Option', 'Jours', 'D+', 'Plus grosse journée', 'Point haut', 'Pente la plus forte', 'Nuits'], rows: raid.options.map((o, k) => { const T = totaux(o), n = (v) => (v == null ? '–' : `${nf(v)} m`); return [`<b>${lettre(k)}</b> ${esc(o.nom)}`, String(T.jours), n(T.up), n(T.plusLong), n(T.haut), pente(raids[k]), esc(T.nuits.join(', ')) || '–']; }) },
     mat: [
       ['Sécurité', [['DVA, pelle, sonde', '', 'k'], ['Téléphone chargé et batterie', '', 'k'], ['Couverture de survie', ''], ['Frontale', '', 'k']]],

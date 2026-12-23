@@ -1,27 +1,13 @@
 // Relais : camptocamp et le SLF (stations de neige suisses) refusent les appels directs d'une page web, le Worker lit à sa place.
 // Il n'accepte que des numéros d'itinéraire et des codes de station, jamais une adresse libre.
-import { mince } from './c2c.js';
+import { lireItineraire } from './c2c.js';
+import { routeMcp } from './mcp.js';
 import { json, Partage, routePartage } from './partage.js';
 
 export { Partage };
+export { lireItineraire };
 
 const UN_JOUR = 86400;
-
-export async function lireItineraire(id, chercher = fetch) {
-  for (let saut = 0; saut < 3; saut++) {
-    const r = await chercher(`https://api.camptocamp.org/routes/${id}`, {
-      headers: { 'user-agent': 'preparation-raid/1.0', accept: 'application/json' },
-      cf: { cacheTtlByStatus: { '200-299': UN_JOUR, '400-599': 0 }, cacheEverything: true },
-    });
-    if (r.status === 404) return null;
-    if (!r.ok) throw new Error(`camptocamp répond ${r.status}`);
-    const doc = await r.json();
-    // Un itinéraire fusionné renvoie seulement le numéro de celui qui le remplace.
-    if (!doc.redirects_to) return mince(doc);
-    id = Number(doc.redirects_to);
-  }
-  return null;
-}
 
 const SLF = 'https://measurement-api.slf.ch/public/api/imis';
 async function lireSlf(chemin, garde, chercher) {
@@ -40,6 +26,7 @@ export async function mesureSlf(code, chercher = fetch) {
 export default {
   async fetch(requete, env, ctx) {
     const { pathname } = new URL(requete.url);
+    if (pathname === '/mcp') return routeMcp(requete, ctx.exports.Partage, env.FREIN);
     if (pathname.startsWith('/api/partage')) {
       const r = await routePartage(requete, pathname, ctx.exports.Partage, env.FREIN);
       if (r) return r;
