@@ -115,6 +115,8 @@ export function completer(D, C) {
     r.days.forEach((d, i) => {
       const x = o.jours[i];
       d.iso = x.d;
+      const rang = ['FR', 'CH', 'IT'].indexOf(x.b?.pays);
+      if (rang >= 0) d.bera = [rang];
       d.ana = {
         aval: x.b ? `${ligneBulletin(x.b)}. ${esc(x.b.nom)}, valable jusqu'au ${heure(x.b.fin)}. <a href="${x.b.url}" target="_blank" rel="noopener">Bulletin</a>` : 'Pas de bulletin trouvé pour cette zone.',
         met: x.m ? `${ligneMeteo(x.m)}.<br><span class="small">${esc(x.p.nom)}${x.p.alt ? `, ${nf(x.p.alt)} m` : ''}</span>` : 'Pas encore de prévision.',

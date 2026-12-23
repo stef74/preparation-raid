@@ -55,7 +55,7 @@ export async function bulletins(points, jour) {
       const S = B.filter((b) => b.regions?.some((r) => r.regionID === id)).map((b) => ({ r: resumer(b), nom: b.regions.find((r) => r.regionID === id).name })).filter((x) => x.r)
         .sort((a, b) => new Date(b.r.publie) - new Date(a.r.publie) || new Date(b.r.fin) - new Date(a.r.fin))[0];
       const pays = z.slice(0, 2);
-      return S ? { zone: id, nom: (pays === 'CH' && S.nom) || noms[id] || S.nom || id, url: SITES[pays], ...S.r } : null;
+      return S ? { zone: id, nom: (pays === 'CH' && S.nom) || noms[id] || S.nom || id, url: SITES[pays], pays, ...S.r } : null;
     }
     return null;
   });
