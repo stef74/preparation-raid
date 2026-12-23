@@ -53,7 +53,7 @@ test('connecteur : l\'IA complète sans écraser, avec marque et sources réelle
   const D = versDossier({ ...(await P.lire()).raid }); assert.equal(D.avecIA, true); assert.match(D.raids[1].lede, /class="ia".*Résumé/);
   assert.ok((await P.outil('ajouter_option', { nom: 'C', texte: 'mal nommé', jours: [{ titre: 'x' }] })).erreur); assert.equal((await P.lire()).raid.options.length, 2); assert.match(D.raids[1].days[1].desc, /✦ IA.*titre, D\+/s); assert.match(D.raids[1].src, /écrites par une IA/);
   // Un texte de l'IA n'est pas attribué à camptocamp.
-  const c = raid(); c.options[0].source = { type: 'camptocamp', url: 'https://www.camptocamp.org/routes/1', licence: null }; c.options[0].jours[0].texte = 'T';
+  const c = raid(); c.options[0].source = { type: 'camptocamp', url: 'https://www.camptocamp.org/routes/1', licence: { id: 'CC-BY-SA-3.0', url: 'https://x' } }; c.options[0].jours[0].texte = 'T';
   assert.match(versDossier(c).raids[0].days[0].desc, /camptocamp/); c.options[0].jours[0].ia = ['texte']; assert.doesNotMatch(versDossier(c).raids[0].days[0].desc, /camptocamp/);
   assert.equal(versDossier(raid()).avecIA, false);
 });
