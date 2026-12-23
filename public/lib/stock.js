@@ -20,7 +20,7 @@ export const jourVide = (titre = '') => ({ titre, texte: '', up: null, dn: null,
 // Remet un raid importé dans la forme attendue : un fichier reçu d'un autre n'est jamais pris tel quel.
 export function verifier(r) {
   if (!r || !Array.isArray(r.options)) throw new Error('Ce fichier n\'est pas un raid exporté par l\'appli.');
-  return { id: /^[a-z0-9]{3,20}$/.test(r.id) ? r.id : nouvelId(), titre: txt(r.titre, 200), depart: /^\d{4}-\d\d-\d\d$/.test(r.depart) ? r.depart : '',
+  return { id: /^[a-z0-9]{3,20}$/.test(r.id) ? r.id : nouvelId(), titre: txt(r.titre, 200), depart: /^\d{4}-\d\d-\d\d$/.test(r.depart) ? r.depart : '', groupe: num(r.groupe) >= 1 && num(r.groupe) <= 30 ? Math.round(r.groupe) : null,
     options: r.options.map((o) => ({ nom: txt(o.nom, 300), resume: txt(o.resume), glacier: !!o.glacier,
       source: { type: ['camptocamp', 'gpx', 'manuel'].includes(o.source?.type) ? o.source.type : 'manuel', url: txt(o.source?.url, 300), licence: lic(o.source?.licence) },
       jours: (Array.isArray(o.jours) ? o.jours : []).map((j) => ({ ...jourVide(txt(j.titre, 300)), texte: txt(j.texte), up: num(j.up), dn: num(j.dn), km: num(j.km), max: num(j.max), cot: txt(j.cot, 40) || null,

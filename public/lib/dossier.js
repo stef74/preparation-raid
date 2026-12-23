@@ -7,6 +7,8 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 const lien = (u) => (/^https?:\/\//.test(u || '') ? esc(u) : '#');
 const nf = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
 export const lettre = (k) => String.fromCharCode(65 + (k % 26));
+// Nom court pour les tableaux et le fil d'Ariane, coupé entre deux mots.
+const abrege = (t, n = 32) => { const s = String(t || '').trim(); return s.length <= n ? s : `${s.slice(0, n + 1).replace(/[\s:,(–-]+\S*$/, '')}…`; };
 const COUL = ['--a', '--b', '--c', '--d'];
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
@@ -61,7 +63,7 @@ export function versDossier(raid, cartes = []) {
     const nom = esc(o.nom), pts = o.jours.flatMap((j, i) => pointsDuJour(j, i === o.jours.length - 1));
     const fond = C.ensemble || (pts.length ? cadre(pts) : null);
     return {
-      id: `o${k + 1}`, k: lettre(k), c: COUL[k % 4], tab: `Option ${lettre(k)}`, t: nom, m: T.haut ? `Point haut ${nf(T.haut)} m` : '', p: esc(o.resume), title: nom, sub: m, lede: esc(o.resume), glacier: o.glacier, pays: pays.filter((p) => p !== 'XX'),
+      id: `o${k + 1}`, k: lettre(k), c: COUL[k % 4], tab: esc(abrege(o.nom)) || `Option ${lettre(k)}`, t: nom, m: T.haut ? `Point haut ${nf(T.haut)} m` : '', p: esc(o.resume), title: nom, sub: m, lede: esc(o.resume), glacier: o.glacier, pays: pays.filter((p) => p !== 'XX'),
       totals: [[String(T.jours), 'jours'], ...(T.up != null ? [[`${nf(T.up)} m`, 'D+']] : []), ...(T.haut ? [[`${nf(T.haut)} m`, 'point haut']] : [])],
       ov: fond ? { ...fond, tracks: o.jours.flatMap((j, i) => j.traces.slice(0, 1).map((t) => ({ pts: t, c: COUL[i % 4], dash: controleTrace(t).ok ? undefined : 1 }))), pins: o.jours.slice(0, -1).flatMap((j) => (j.nuit?.lat ? [[j.nuit.lat, j.nuit.lon, esc(j.nuit.nom)]] : [])) } : undefined,
       bul: Object.values(BULLETINS), heb, days: o.jours.map((j, i) => { const x = jour(j, i, o, raid.depart, C[i]); x.bera = bulletins(j.calc?.pays).map((b) => Object.values(BULLETINS).indexOf(b)); return x; }),

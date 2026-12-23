@@ -34,7 +34,7 @@ const aCalculer = (o) => o.jours.filter((j) => j.traces.length && !j.calc && con
 const bilan = (o) => { const T = totaux(o); return [`${T.jours} jour${T.jours > 1 ? 's' : ''}`, T.up != null && `${nf(T.up)} m D+`, T.haut && `point haut ${nf(T.haut)} m`].filter(Boolean).join(' · '); };
 function dessiner() {
   $('#choix').innerHTML = raids.map((r) => `<option value="${r.id}"${r === raid ? ' selected' : ''}>${esc(r.titre) || 'Raid sans titre'}</option>`).join('');
-  $('#titre').value = raid.titre; $('#depart').value = raid.depart; $('#voir').href = `dossier?raid=${raid.id}`; $('#voir').hidden = !raid.options.length;
+  $('#titre').value = raid.titre; $('#depart').value = raid.depart; $('#groupe').value = raid.groupe || ''; $('#voir').href = `dossier?raid=${raid.id}`; $('#voir').hidden = !raid.options.length;
   $('#options').innerHTML = raid.options.map((o, i) => `<section class="card option" data-o="${i}" style="--oc:var(${COUL[i % 4]})"><header><span class="lt" aria-hidden="true">${lettre(i)}</span><label class="ch large">Option ${lettre(i)}<input data-k="nom" maxlength="300" value="${esc(o.nom)}"></label><button class="s" data-a="oter">Retirer l'option</button></header>
 <p class="bilan">${bilan(o)}</p>${o.avis?.length ? `<ul class="avis">${o.avis.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}${o.jours.map((j, k) => jourHtml(j, k, o.jours.length, i)).join('')}${aCalculer(o) ? `<p><button data-a="calcul">Calculer profils et pentes (${aCalculer(o)} j)</button></p>` : ''}</section>`).join('');
 }
@@ -127,6 +127,7 @@ async function validerCoupe() {
 
 /* ---------- événements ---------- */
 $('#titre').addEventListener('input', (e) => { raid.titre = e.target.value; garder(); $('#choix').selectedOptions[0].textContent = raid.titre || 'Raid sans titre'; });
+$('#groupe').addEventListener('input', (e) => { const n = Math.round(+e.target.value); raid.groupe = n >= 1 && n <= 30 ? n : null; garder(); });
 $('#depart').addEventListener('input', (e) => { raid.depart = e.target.value; garder(); });
 $('#choix').addEventListener('change', (e) => { raid = raids.find((r) => r.id === e.target.value); ouvert = null; dire(); dessiner(); });
 $('#neuf').addEventListener('click', () => { raid = neuf(); garder(); dire(); dessiner(); $('#titre').focus(); });
