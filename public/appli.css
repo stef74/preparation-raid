@@ -30,3 +30,4 @@
 .desc p{margin:0 0 8px;overflow-wrap:anywhere}
 @media(max-width:640px){.tete .ch{flex-basis:100%}.fin .bt{width:100%}.option>header{grid-template-columns:auto minmax(0,1fr)}.option>header button{grid-column:1/-1}}
 .ed-b{justify-self:start;width:auto}
+#partage h2:not(:first-child){margin-top:22px}#ia-corps ol{margin:0 0 12px;padding-left:22px;display:grid;gap:12px}#ia-corps li button{margin-top:8px}.adr{overflow-wrap:anywhere}#ia-corps textarea{margin-top:10px}

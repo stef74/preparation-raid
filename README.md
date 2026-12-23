@@ -13,6 +13,8 @@ Appli web pour préparer un raid à ski : on part d'un topo camptocamp, d'un GPX
 
 - **Partage** : un lien secret par raid. Ceux qui l'ont voient le dossier et modifient les places des refuges, sans compte.
 
+- **Avec une IA** (facultatif) : Claude, ou une autre IA qui accepte un connecteur MCP, lit le raid, ajoute des options et remplit les étapes vides.
+
 Sans partage, les raids restent dans le navigateur (localStorage). « Exporter » donne un fichier.
 
 ## Organisation
@@ -20,12 +22,13 @@ Sans partage, les raids restent dans le navigateur (localStorage). « Exporter �
 | Dossier | Rôle |
 |---|---|
 | `src/partage.js` | Raids partagés : un objet Durable par raid |
-| `src/worker.js` | Relais Cloudflare : lit un itinéraire camptocamp par son numéro et les stations de neige suisses par leur code, rien d'autre |
+| `src/mcp.js`, `src/ia.js` | Connecteur pour une IA, et ce qu'elle a le droit d'écrire |
+| `src/worker.js` | Relais Cloudflare : lit camptocamp et les stations de neige suisses par leur code, rien d'autre |
 | `public/lib/` | Règles et calculs, sans dépendance |
 | `public/moteur/` | Moteur d'affichage, copié du gabarit de dossier CAF |
 | `outils/` | Schéma du moteur et scripts Python du gabarit |
 
-Retouches du moteur par rapport au gabarit, à reporter si le gabarit évolue : fond de carte en `blob:`, chiffres absents masqués, carte « Description » (`day.desc`), « Difficultés » masquée si vide, pastille gardé/autonomie facultative, barre « textes IA » masquée par `DOS.sansIA`, nombre de jours compté même sans D+, tableau « Conditions » sur l'accueil quand il n'y a qu'une option, images du tableau lues dans `moteur/`, situations avalancheuses présentées comme lues dans le bulletin, page Météo qui commence par les prévisions et sans tableau vide, date de la nuit lue dans `nuitIso` pour les saisies.
+Retouches du moteur par rapport au gabarit, à reporter si le gabarit évolue : fond de carte en `blob:`, chiffres absents masqués, carte « Description » (`day.desc`), « Difficultés » masquée si vide, pastille gardé/autonomie facultative, barre « textes IA » masquée par `DOS.sansIA` sauf si `DOS.avecIA`, nombre de jours compté même sans D+, tableau « Conditions » sur l'accueil quand il n'y a qu'une option, images du tableau lues dans `moteur/`, situations avalancheuses présentées comme lues dans le bulletin, page Météo qui commence par les prévisions et sans tableau vide, date de la nuit lue dans `nuitIso` pour les saisies.
 
 ## Pentes
 
@@ -46,6 +49,15 @@ Même méthode que `outils/pentes_jour.py`. Aucune pente n'est donnée si la tra
 - Les saisies des autres arrivent toutes les 20 secondes, page ouverte. L'auteur modifie son raid : il est renvoyé tout seul.
 - Effacement automatique trois mois après le départ ou la dernière modification. 1,5 Mo par raid, 30 écritures par minute et par adresse.
 - Chaque adresse d'essai a son propre stockage : un raid partagé là n'existe pas sur l'appli en ligne.
+
+## Connecteur pour une IA
+
+- Adresse : `/mcp`, protocole MCP, sans compte ni clé d'API. L'IA tourne chez son fournisseur ; l'appli n'en appelle aucune.
+- « Donner l'accès à une IA » crée un second lien, privé, à coller dans la conversation. Chaque outil le demande. « Couper l'accès » l'annule tout de suite.
+- Outils : lire le raid, chercher un topo ou un lieu sur camptocamp, lire un topo, l'importer avec les règles fixes de l'appli, ajouter une option, compléter un jour.
+- L'IA n'efface rien, et ne remplace un champ rempli par une personne ou un topo que si on le lui demande. Elle ne donne ni trace ni coordonnées : seulement des numéros camptocamp, que le serveur va lire.
+- Ses champs portent « ✦ IA » dans l'éditeur et le dossier, jusqu'à ce qu'une personne les modifie.
+- Ses ajouts arrivent dans l'éditeur en 20 secondes. Si tu as modifié le raid entre-temps, les deux versions sont réunies par option et par jour (`fusion.js`) ; sur un même jour modifié des deux côtés, la tienne gagne.
 
 ## Lancer et publier
 

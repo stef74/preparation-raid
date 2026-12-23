@@ -73,7 +73,7 @@ export function installerPlaces({ id, raid, D, places, version, redessiner, anno
   const relire = async () => {
     if (document.hidden || occupe || dlg?.open) return;
     dernier = Date.now();
-    try { const r = await lirePlaces(id); if (!occupe) recevoir(r.places); if (version && r.v > version) annoncer('Le raid a été modifié par son auteur. Recharge la page pour voir la suite.'); } catch (e) { if (e.statut === 404) { annoncer(e.message); clearInterval(minuterie); } }
+    try { const r = await lirePlaces(id); if (!occupe) recevoir(r.places); if (version && r.v > version) annoncer('Le raid a changé. Recharge la page pour voir la suite.'); } catch (e) { if (e.statut === 404) { annoncer(e.message); clearInterval(minuterie); } }
   };
   const minuterie = setInterval(relire, RYTHME);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - dernier > 5000) relire(); });

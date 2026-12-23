@@ -5,7 +5,8 @@ import { refugesProches } from './lib/refuges.js';
 import { calculerProfil } from './lib/profil.js';
 import { controleTrace, cumul } from './lib/geo.js';
 import { esc, lettre, totaux, valeur } from './lib/dossier.js';
-import { partager, renvoyer, arreter, adresse } from './lib/partage.js';
+import { partager, renvoyer, arreter, adresse, accesIA, lirePlaces, messageIA, ouvrir } from './lib/partage.js';
+import { empreintes, fusionner } from './lib/fusion.js';
 import { lireRaids, ecrireRaids, verifier, nouvelId, jourVide } from './lib/stock.js';
 
 const $ = (s) => document.querySelector(s), COUL = ['--a', '--b', '--c', '--d'];
@@ -18,7 +19,8 @@ const dire = (t = '', erreur = false) => { $('#etat').textContent = t; $('#etat'
 const garder = (r = raid) => { if (r.partage) { r.partage.du = true; envoyerBientot(r); } try { ecrireRaids(raids); return true; } catch { dire('Plus de place sur cet appareil : exporte puis supprime un ancien raid.', true); return false; } };
 
 /* ---------- affichage ---------- */
-const chiffre = (l, j, k, u) => { const c = j.calc?.[k]; return `<label class="ch">${l}<input type="number" min="0" step="any" data-k="${k}" value="${j[k] ?? ''}" placeholder="${c != null ? `${k === 'km' ? c : Math.round(c)} (trace)` : u}"></label>`; };
+const ia = (x, ...k) => (k.some((c) => x.ia?.includes(c)) ? ' <span class="ia-m" title="Écrit par une IA, à vérifier">✦ IA</span>' : '');
+const chiffre = (l, j, k, u) => { const c = j.calc?.[k]; return `<label class="ch"><span>${l}${ia(j, k)}</span><input type="number" min="0" step="any" data-k="${k}" value="${j[k] ?? ''}" placeholder="${c != null ? `${k === 'km' ? c : Math.round(c)} (trace)` : u}"></label>`; };
 const etatTrace = (j) => {
   if (!j.traces.length) return 'Aucune trace.';
   const c = controleTrace(j.traces[0]);
@@ -26,9 +28,9 @@ const etatTrace = (j) => {
   return j.calc ? (j.calc.ter ? `Pente la plus forte sous la trace : ${j.calc.ter.max}°.` : `Profil calculé${j.calc.motif ? `, ${j.calc.motif}` : ''}.`) : 'Trace prête, profil à calculer.';
 };
 const jourHtml = (j, k, n, i) => `<details class="jour" data-j="${k}"${ouvert === `${i}-${k}` ? ' open' : ''}><summary><span>J${k + 1}</span><b>${esc(j.titre) || 'Sans titre'}</b><span class="n">${valeur(j, 'up') != null ? `${nf(valeur(j, 'up'))} m D+` : ''}</span></summary><div class="corps">
-<div class="ligne"><label class="ch large">Étape<input data-k="titre" maxlength="300" value="${esc(j.titre)}" placeholder="Départ, col, refuge"></label>${k < n - 1 ? `<label class="ch large">Nuit<input data-k="nuit" maxlength="200" value="${esc(j.nuit?.nom)}" placeholder="Refuge"></label>` : ''}</div>
-<div class="ligne">${chiffre('D+ (m)', j, 'up', 'm')}${chiffre('D− (m)', j, 'dn', 'm')}${chiffre('Distance (km)', j, 'km', 'km')}${chiffre('Point haut (m)', j, 'max', 'm')}<label class="ch">Cotation<input data-k="cot" maxlength="40" value="${esc(j.cot)}" placeholder="2.3 E1"></label></div>
-<label class="ch">Description<textarea data-k="texte" maxlength="20000">${esc(j.texte)}</textarea></label>
+<div class="ligne"><label class="ch large"><span>Étape${ia(j, 'titre')}</span><input data-k="titre" maxlength="300" value="${esc(j.titre)}" placeholder="Départ, col, refuge"></label>${k < n - 1 ? `<label class="ch large"><span>Nuit${ia(j, 'nuit')}</span><input data-k="nuit" maxlength="200" value="${esc(j.nuit?.nom)}" placeholder="Refuge"></label>` : ''}</div>
+<div class="ligne">${chiffre('D+ (m)', j, 'up', 'm')}${chiffre('D− (m)', j, 'dn', 'm')}${chiffre('Distance (km)', j, 'km', 'km')}${chiffre('Point haut (m)', j, 'max', 'm')}<label class="ch"><span>Cotation${ia(j, 'cot')}</span><input data-k="cot" maxlength="40" value="${esc(j.cot)}" placeholder="2.3 E1"></label></div>
+<label class="ch"><span>Description${ia(j, 'texte')}</span><textarea data-k="texte" maxlength="20000">${esc(j.texte)}</textarea></label>
 <p class="small" style="margin:0">${esc(etatTrace(j))}</p>
 <div class="ligne"><label class="bt s">${j.traces.length ? 'Remplacer le GPX' : 'Ajouter le GPX du jour'}<input type="file" data-a="gpx" accept=".gpx,application/gpx+xml"></label>${k < n - 1 ? '<button class="s" data-a="fusion">Fusionner avec le jour suivant</button>' : ''}<button class="s" data-a="apres">Insérer un jour après</button>${n > 1 ? '<button class="s" data-a="retirer">Retirer ce jour</button>' : ''}</div></div></details>`;
 const aCalculer = (o) => o.jours.filter((j) => j.traces.length && !j.calc && controleTrace(j.traces[0]).ok).length;
@@ -37,7 +39,7 @@ function dessiner() {
   $('#choix').innerHTML = raids.map((r) => `<option value="${r.id}"${r === raid ? ' selected' : ''}>${esc(r.titre) || 'Raid sans titre'}</option>`).join('');
   $('#titre').value = raid.titre; $('#depart').value = raid.depart; $('#groupe').value = raid.groupe || ''; $('#voir').href = `dossier?raid=${raid.id}`; $('#voir').hidden = !raid.options.length;
   dessinerPartage();
-  $('#options').innerHTML = raid.options.map((o, i) => `<section class="card option" data-o="${i}" style="--oc:var(${COUL[i % 4]})"><header><span class="lt" aria-hidden="true">${lettre(i)}</span><label class="ch large">Option ${lettre(i)}<input data-k="nom" maxlength="300" value="${esc(o.nom)}"></label><button class="s" data-a="oter">Retirer l'option</button></header>
+  $('#options').innerHTML = raid.options.map((o, i) => `<section class="card option" data-o="${i}" style="--oc:var(${COUL[i % 4]})"><header><span class="lt" aria-hidden="true">${lettre(i)}</span><label class="ch large"><span>Option ${lettre(i)}${ia(o, 'nom')}</span><input data-k="nom" maxlength="300" value="${esc(o.nom)}"></label><button class="s" data-a="oter">Retirer l'option</button></header>
 <p class="bilan">${bilan(o)}</p>${o.avis?.length ? `<ul class="avis">${o.avis.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}${o.jours.map((j, k) => jourHtml(j, k, o.jours.length, i)).join('')}${aCalculer(o) ? `<p><button data-a="calcul">Calculer profils et pentes (${aCalculer(o)} j)</button></p>` : ''}</section>`).join('');
 }
 
@@ -52,40 +54,87 @@ async function envoyer(r) {
   if (!r.partage) return;
   const dit = (...a) => { if (r === raid) direPartage(...a); };
   envois.set(r, true); r.partage.du = false;
-  try { await renvoyer(r); dit(r.partage?.du ? 'Modifications à envoyer…' : 'À jour pour tous.'); } catch (e) {
+  try {
+    const base = empreintes(r), { v } = await renvoyer(r);
+    if (r.partage) Object.assign(r.partage, { v, base });
+    dit(r.partage?.du ? 'Modifications à envoyer…' : 'À jour pour tous.');
+  } catch (e) {
     if (r.partage) r.partage.du = true;
+    if (e.statut === 409 && e.raid) { envois.delete(r); if (!calculs) recevoir(r, e.raid, e.v); envoyerBientot(r); return; }
     dit(e.statut === 404 ? 'Ce partage a été effacé. Arrête-le puis partage à nouveau.' : `Modifications pas encore envoyées : ${e.message}`, true);
   }
   envois.delete(r);
   try { ecrireRaids(raids); } catch { /* déjà signalé par garder() */ }
 }
+
+// Ce que l'IA a écrit arrive toutes les 20 secondes, sauf pendant une saisie ou un calcul.
+let calculs = 0, aRedessiner = false;
+const saisieEnCours = (r) => calculs > 0 || (r === raid && !!document.activeElement?.closest('#options, .champs') && document.activeElement.matches('input, textarea'));
+function recevoir(r, serveur, v) {
+  const neuf = r.partage.du ? fusionner(r, serveur, r.partage.base) : verifier(serveur), avis = new Map(r.options.map((o) => [o.id, o.avis]));
+  neuf.options.forEach((o) => { if (avis.get(o.id)) o.avis = avis.get(o.id); });
+  // La base reste celle du serveur : ce qui en diffère ici est à renvoyer.
+  Object.assign(r, { titre: neuf.titre, depart: neuf.depart, groupe: neuf.groupe, options: neuf.options }); Object.assign(r.partage, { v, base: empreintes(serveur) });
+  try { ecrireRaids(raids); } catch { /* signalé au prochain enregistrement */ }
+  if (r !== raid) return;
+  if (saisieEnCours(r)) aRedessiner = true; else dessiner();
+}
+// Pendant une saisie, l'affichage attend que la personne quitte le champ.
+document.addEventListener('focusout', () => setTimeout(() => { if (aRedessiner && !saisieEnCours(raid)) { aRedessiner = false; dessiner(); } }, 0));
+async function relever(r = raid) {
+  const p = r.partage; if (!p || document.hidden || envois.get(r) || saisieEnCours(r)) return;
+  try {
+    if ((await lirePlaces(p.id)).v !== p.v) {
+      const s = await ouvrir(p.id);
+      if (r.partage !== p || envois.get(r) || saisieEnCours(r)) return;
+      recevoir(r, s.raid, s.v);
+      if (p.du) envoyerBientot(r);
+      if (r === raid) direPartage('Raid mis à jour.');
+    }
+    if (r === raid) for (const o of [...r.options]) if (aCalculer(o)) await calculer(o);
+  } catch { /* pas de réseau : on réessaie au tour suivant */ }
+}
+setInterval(relever, 20000);
+document.addEventListener('visibilitychange', () => relever());
+
 function dessinerPartage() {
-  const p = raid.partage; $('#partage').hidden = !raid.options.length;
+  const p = raid.partage, etape = (n, t, bouton) => `<li>${t}<br>${bouton}</li>`;
   $('#partage-corps').innerHTML = p ? `<p>Tous ceux qui ont ce lien voient le raid et peuvent modifier les places des refuges, sans compte.</p><div class="ligne"><label class="ch large">Lien<input readonly id="lien-partage" value="${esc(adresse(p.id))}"></label><button data-p="copier">Copier le lien</button><button class="s" data-p="arreter">Arrêter le partage</button></div>`
     : '<p>Crée un lien : ceux qui l\'ont voient le raid et peuvent modifier les places des refuges, sans compte. Le raid est alors enregistré en ligne, et effacé trois mois après le départ ou la dernière modification.</p><button data-p="partager">Créer le lien</button>';
+  $('#ia-corps').innerHTML = p?.ia ? `<ol>${etape(1, `Une seule fois : ajoute un connecteur personnalisé dans <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Claude</a> ou une autre IA qui l\'accepte, avec cette adresse, sans connexion : <b class="adr">${esc(`${location.origin}/mcp`)}</b>`, '<button class="s" data-p="copier-mcp">Copier l\'adresse</button>')}${etape(2, 'Colle ce message dans une conversation. Il contient ton lien privé : ne l\'envoie pas au groupe.', '<button data-p="copier-ia">Copier pour l\'IA</button>')}</ol><button class="s" data-p="couper">Couper l'accès de l'IA</button>`
+    : `<p>Une IA (Claude, Mistral…) lit le raid, ajoute des options et remplit les étapes vides. Ce qu'elle écrit porte la marque « ✦ IA ».${p ? '' : ' Le raid est alors enregistré en ligne.'}</p><button data-p="ia">Donner l'accès à une IA</button>`;
 }
+const copier = async (t) => { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } };
+async function creerPartage(r) { const { id, cle, v } = await partager(r); r.partage = { id, cle, v, base: empreintes(r), du: false }; ecrireRaids(raids); }
 let surArret = false;
-$('#partage-corps').addEventListener('click', async (e) => {
+$('#partage').addEventListener('click', async (e) => {
   const a = e.target.dataset.p, r = raid; if (!a) return;
-  if (a === 'copier') { const c = $('#lien-partage'); try { await navigator.clipboard.writeText(c.value); direPartage('Lien copié.'); } catch { c.select(); direPartage('Copie refusée : copie le lien sélectionné.'); } return; }
+  if (a === 'copier') { const c = $('#lien-partage'); if (await copier(c.value)) direPartage('Lien copié.'); else { c.select(); direPartage('Copie refusée : copie le lien sélectionné.'); } return; }
+  if (a === 'copier-mcp') { direPartage(await copier(`${location.origin}/mcp`) ? 'Adresse copiée.' : 'Copie refusée : sélectionne l\'adresse à la main.'); return; }
+  if (a === 'copier-ia') { if (await copier(messageIA(r))) direPartage('Message copié. Colle-le dans ta conversation avec l\'IA.'); else prompterCopie(messageIA(r)); return; }
   if (a === 'arreter' && !surArret) { surArret = true; e.target.textContent = 'Confirmer : effacer le lien et les places'; setTimeout(() => { surArret = false; if (e.target.isConnected) e.target.textContent = 'Arrêter le partage'; }, 4000); return; }
   e.target.disabled = true; surArret = false;
   try {
-    if (a === 'partager') { direPartage('Création du lien…'); const { id, cle } = await partager(r); r.partage = { id, cle, du: false }; ecrireRaids(raids); if (r === raid) direPartage('Lien créé.'); }
+    if (a === 'partager') { direPartage('Création du lien…'); await creerPartage(r); if (r === raid) direPartage('Lien créé.'); }
+    else if (a === 'ia') { direPartage('Création de l\'accès…'); if (!r.partage) await creerPartage(r); r.partage.ia = (await accesIA(r.partage, true)).cle; ecrireRaids(raids); if (r === raid) direPartage('Accès créé.'); }
+    else if (a === 'couper') { await accesIA(r.partage, false); delete r.partage.ia; ecrireRaids(raids); if (r === raid) direPartage('L\'IA n\'a plus accès au raid.'); }
     else { try { await arreter(r.partage); } catch (x) { if (x.statut !== 404) throw x; } clearTimeout(minuteries.get(r)); delete r.partage; ecrireRaids(raids); if (r === raid) direPartage('Partage arrêté.'); }
     if (r === raid) dessinerPartage();
   } catch (x) { if (r === raid) direPartage(x.message, true); e.target.disabled = false; }
 });
+const prompterCopie = (t) => { const z = document.createElement('textarea'); z.readOnly = true; z.value = t; z.setAttribute('aria-label', 'Message pour l\'IA'); $('#ia-corps').append(z); z.select(); direPartage('Copie refusée : copie le texte sélectionné.'); };
 
 /* ---------- options ---------- */
 async function calculer(o) {
   const r = raids.find((x) => x.options.includes(o)), L = o.jours.filter((j) => j.traces.length && !j.calc && controleTrace(j.traces[0]).ok), rates = [];
+  calculs++;
   for (const [n, j] of L.entries()) {
     dire(`Profil et pentes : jour ${n + 1} sur ${L.length}…`);
     const t = j.traces[0];
     try { const c = await calculerProfil(t); if (j.traces[0] === t) j.calc = c; } catch (e) { rates.push(e.message); }
     garder(r); dessiner();
   }
+  calculs--;
   dire(rates.length ? `Calcul impossible pour ${rates.length} jour${rates.length > 1 ? 's' : ''} : ${rates[0]}. Relance le calcul plus tard.` : L.length ? 'Profils et pentes calculés.' : '', !!rates.length);
 }
 async function ajouter(option, avis = []) {
@@ -205,6 +254,8 @@ $('#options').addEventListener('input', (e) => {
   else if (k === 'nuit') j.nuit = v.trim() ? (v === j.nuit?.nom ? j.nuit : { nom: v, lat: null, lon: null, alt: null, url: '', garde: null }) : null;
   else if (['up', 'dn', 'km', 'max'].includes(k)) j[k] = v === '' ? null : Number(v);
   else j[k] = v;
+  // Repris à la main : ce champ n'est plus marqué IA.
+  const x = j || o; if (x.ia?.includes(k)) { x.ia = x.ia.filter((c) => c !== k); e.target.closest('label').querySelector('.ia-m')?.remove(); }
   garder();
   e.target.closest('.option').querySelector('.bilan').textContent = bilan(o);
   if (k === 'titre') e.target.closest('.jour').querySelector('summary b').textContent = v || 'Sans titre';
@@ -238,3 +289,5 @@ $('#options').addEventListener('change', async (e) => {
 dessiner();
 // Modifications restées sur l'appareil à la dernière visite.
 raids.filter((r) => r.partage?.du).forEach(envoyer);
+relever();
+if (new URLSearchParams(location.search).has('ia')) dire('Ce lien privé est pour ton IA : colle-le dans une conversation avec elle.');
