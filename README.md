@@ -9,22 +9,31 @@ Appli web pour préparer un raid à ski : on part d'un topo camptocamp, d'un GPX
 - **À la main** : jours, nuits, chiffres. Un GPX peut être ajouté à chaque jour plus tard.
 - **Dossier** : comparatif, cartes, profils, pentes et passages délicats, hébergements, matériel, budget.
 
+- **Neige, météo, bulletins** : à partir de 10 jours avant le départ, chargés à l'ouverture du dossier.
+
 Les raids restent dans le navigateur (localStorage). « Exporter » donne un fichier à partager.
 
 ## Organisation
 
 | Dossier | Rôle |
 |---|---|
-| `src/worker.js` | Relais Cloudflare : lit un itinéraire camptocamp par son numéro, rien d'autre |
+| `src/worker.js` | Relais Cloudflare : lit un itinéraire camptocamp par son numéro et les stations de neige suisses par leur code, rien d'autre |
 | `public/lib/` | Règles et calculs, sans dépendance |
 | `public/moteur/` | Moteur d'affichage, copié du gabarit de dossier CAF |
 | `outils/` | Schéma du moteur et scripts Python du gabarit |
 
-Retouches du moteur par rapport au gabarit, à reporter si le gabarit évolue : fond de carte en `blob:`, chiffres absents masqués, carte « Description » (`day.desc`), « Difficultés » masquée si vide, pastille gardé/autonomie facultative, barre « textes IA » masquée par `DOS.sansIA`, nombre de jours compté même sans D+.
+Retouches du moteur par rapport au gabarit, à reporter si le gabarit évolue : fond de carte en `blob:`, chiffres absents masqués, carte « Description » (`day.desc`), « Difficultés » masquée si vide, pastille gardé/autonomie facultative, barre « textes IA » masquée par `DOS.sansIA`, nombre de jours compté même sans D+, tableau « Conditions » sur l'accueil quand il n'y a qu'une option, images du tableau lues dans `moteur/`, situations avalancheuses présentées comme lues dans le bulletin.
 
 ## Pentes
 
 Même méthode que `outils/pentes_jour.py`. Aucune pente n'est donnée si la trace est trop grossière, trop droite, dessinée sur une grille, ou hors de France et de Suisse. Le pays vient des limites officielles, car les services d'altitude débordent de leurs frontières avec un relief moins précis.
+
+## Neige, météo, bulletins
+
+- **Météo** (`meteo.js`) : Open-Meteo, au point haut de chaque jour. Médiane des modèles fins (ECMWF, ICON, ICON-D2, ICON-CH2, AROME, ARPEGE) ; ICON global et GFS seulement les jours où moins de trois modèles fins répondent. Rafales de GFS écartées, trop faibles en altitude.
+- **Neige au sol** (`stations.js`) : postes et nivôses Météo-France, avec 1 à 2 jours de retard, et stations du SLF par le relais. Jusqu'à 4 stations au-dessus de 1 800 m, à moins de 20 km. Pas de station italienne.
+- **Bulletins** (`bulletins.js`) : niveaux, seuil, orientations et situations au format européen. Le texte n'est pas repris, il est en lien. Si plusieurs zones sont traversées, le tableau prend la plus dangereuse. Météo-France ne donne pas les situations dans ce format.
+- **MRP** : seule méthode de risque, à partir de 48 h avant chaque jour, si le nombre de personnes est renseigné.
 
 ## Lancer et publier
 
@@ -39,4 +48,4 @@ Pour publier à chaque fusion : tableau de bord Cloudflare, Workers, importer ce
 
 ## Sources
 
-camptocamp (textes CC BY-SA, licence de chaque document affichée), refuges.info (CC BY-SA), IGN, swisstopo, Open-Meteo, OpenTopoMap. Skitour n'est pas branché : ses conditions de réutilisation sont à confirmer. Gulliver refuse l'import automatique et la reprise de ses contenus : liens directs vers les fiches seulement.
+camptocamp (textes CC BY-SA, licence de chaque document affichée), refuges.info (CC BY-SA), IGN, swisstopo, Open-Meteo, OpenTopoMap, SLF, services européens d'avalanche (EAWS), Météo-France (Licence Ouverte). Skitour n'est pas branché : ses conditions de réutilisation sont à confirmer. Gulliver refuse l'import automatique et la reprise de ses contenus : liens directs vers les fiches seulement.
