@@ -47,6 +47,7 @@ function jour(j, k, o, depart, img) {
   const der = k === o.jours.length - 1, P = [...j.passages, ...(j.nuit?.lat && !der ? [j.nuit] : [])];
   P.forEach((p) => pins.push([p.lat, p.lon, esc(p.nom)]));
   pas.forEach((p) => pins.push([p.lat, p.lon, `P${p.n}`]));
+  const R = j.variantes?.find((v) => v.repli && v.traces.length);
   const topo = [...j.topos.map((t) => [lien(t.url), esc(t.nom)])];
   if (o.source.url && !topo.some((t) => t[0] === lien(o.source.url))) topo.unshift([lien(o.source.url), 'Topo du raid']);
   return {
@@ -54,13 +55,16 @@ function jour(j, k, o, depart, img) {
     diff: [], desc: descriptif(j, o),
     night: !der && j.nuit?.nom ? `n${k}` : undefined, nuitIso: d ? d.toLocaleDateString('sv-SE') : undefined, bera: bulletins(j.calc?.pays).map((_, i) => i), topo,
     mb: P.filter((p) => p.alt).map((p) => [esc(p.nom), p.lat, p.lon, p.alt]),
-    tracks: j.traces.map((pts, i) => ({ pts, c: '--a', dash: i || !fiable.ok ? 1 : undefined })), pins,
-    map: img, mapNote: img?.note, prof: j.calc?.prof || undefined, ter: j.calc?.ter || undefined,
+    tracks: [...(R ? [{ pts: R.traces[0], c: '--b', dash: controleTrace(R.traces[0]).ok ? undefined : 1 }] : []), ...j.traces.map((pts, i) => ({ pts, c: '--a', dash: i || !fiable.ok ? 1 : undefined }))], pins,
+    map: img, mapNote: `${img?.note || ''}${R ? ' En vert : le repli.' : ''}` || undefined, prof: j.calc?.prof || undefined, ter: j.calc?.ter || undefined,
     origin: j.traces.length ? `<p>${j.origine?.url ? `<a href="${lien(j.origine.url)}" target="_blank" rel="noopener">${esc(j.origine.nom)}</a>. ${licence(j.origine)}` : `GPX : ${esc(j.origine?.nom || 'fichier ajouté')}.`}</p>${fiable.ok ? '' : `<p>${esc(fiable.motif)} : ni profil ni pentes.</p>`}${j.calc?.motif ? `<p>${esc(j.calc.motif)}.</p>` : ''}` : '<p>Aucune trace : ajoute un GPX pour avoir la carte précise, le profil et les pentes.</p>',
   };
 }
 
 export const pointsDuJour = (j, der) => [...j.traces.flat(), ...j.passages.map((p) => [p.lat, p.lon]), ...(j.nuit?.lat && !der ? [[j.nuit.lat, j.nuit.lon]] : [])];
+
+// Cadre de la carte du jour : le repli y est dessiné aussi.
+export const pointsCarte = (j, der) => [...pointsDuJour(j, der), ...(j.variantes?.find((v) => v.repli && v.traces.length)?.traces[0] || [])];
 
 // `cartes[option][jour]` et `cartes[option].ensemble` : fonds déjà assemblés par lib/carte.js.
 export function versDossier(raid, cartes = []) {

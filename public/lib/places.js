@@ -1,5 +1,6 @@
 // Fenêtre de saisie des places de refuge, pour tous ceux qui ont le lien. Reprend l'apparence de edition.js du gabarit.
 import { esc, lettre } from './dossier.js';
+import { proche } from './calendrier.js';
 import { ecrirePlace, lirePlaces, memeNuit, nuits, versSaisies } from './partage.js';
 
 const CHOIX = { '': 'Garder l\'info trouvée', ok: 'Avec place', warn: 'À confirmer', hot: 'Sans place' }, PRENOM = 'preparation-raid-prenom', RYTHME = 20000;
@@ -16,7 +17,8 @@ export function installerPlaces({ id, raid, D, places, version, redessiner, anno
   const recevoir = (P) => { const avant = JSON.stringify(window.SAISIES); places = P; poser(); if (JSON.stringify(window.SAISIES) !== avant) redessiner(); };
   poser();
   if (!N.some((l) => l.length)) return;
-  window.edBtn = (r) => `<button type="button" class="ed-b" data-ed="${esc(r || '')}">Modifier les places des refuges</button>`;
+  // À trois jours du départ, les places ne se modifient plus : les saisies restent affichées.
+  if (!proche(raid)) window.edBtn = (r) => `<button type="button" class="ed-b" data-ed="${esc(r || '')}">Modifier les places des refuges</button>`;
   document.documentElement.classList.add('ed-on');
 
   const message = (t, c = '') => { const m = dlg.querySelector('.ed-m'); m.textContent = t; m.className = `ed-m ${c}`; };
@@ -66,7 +68,7 @@ export function installerPlaces({ id, raid, D, places, version, redessiner, anno
       message(e.statut === 0 ? 'Pas de réseau. Ta saisie reste ici, réessaie plus tard.' : e.message, 'hot');
     }
   }
-  document.addEventListener('click', (e) => { const b = e.target.closest('[data-ed]'); if (b) { e.preventDefault(); ouvrir(b.dataset.ed); } });
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-ed]'); if (b && !proche(raid)) { e.preventDefault(); ouvrir(b.dataset.ed); } });
 
   // Les saisies des autres arrivent sans recharger, tant que la page est visible.
   let dernier = Date.now();

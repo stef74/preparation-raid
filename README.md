@@ -14,6 +14,8 @@ Appli web pour préparer un raid à ski : on part d'un topo camptocamp, d'un GPX
 - **Partage** : un lien secret par raid. Ceux qui l'ont voient le dossier et modifient les places des refuges, sans compte.
 
 - **Option validée** : « Valider cette option », dans l'éditeur ou le dossier. Le dossier passe en mode préparation : onglet « Logistique » en premier (à faire, rendez-vous, téléchargements, nuits, repas, liens, secours), conditions de la seule option retenue, autres options repliées. « Revenir au choix » annule.
+- **Variantes** : pour chaque jour, un parcours prévu, un repli et d'autres courses, choisis parmi les fiches camptocamp proches, un lien ou un GPX.
+- **Départ** : à J-3, les places des refuges se figent et un pack est proposé (GPX par parcours, carnet de topos, fiche). À partir de midi, l'accueil montre le parcours du lendemain, son repli et le bulletin.
 - **Avec une IA** (facultatif) : Claude, ou une autre IA qui accepte un connecteur MCP, lit le raid, ajoute des options et remplit les étapes vides.
 
 Sans partage, les raids restent dans le navigateur (localStorage). « Exporter » donne un fichier.
@@ -29,7 +31,7 @@ Sans partage, les raids restent dans le navigateur (localStorage). « Exporter �
 | `public/moteur/` | Moteur d'affichage, copié du gabarit de dossier CAF |
 | `outils/` | Schéma du moteur et scripts Python du gabarit |
 
-Retouches du moteur par rapport au gabarit, à reporter si le gabarit évolue : fond de carte en `blob:`, chiffres absents masqués, carte « Description » (`day.desc`), « Difficultés » masquée si vide, pastille gardé/autonomie facultative, barre « textes IA » masquée par `DOS.sansIA` sauf si `DOS.avecIA`, nombre de jours compté même sans D+, tableau « Conditions » sur l'accueil quand il n'y a qu'une option, images du tableau lues dans `moteur/`, situations avalancheuses présentées comme lues dans le bulletin, page Météo qui commence par les prévisions et sans tableau vide, date de la nuit lue dans `nuitIso` pour les saisies, page Transport cachée si elle est vide.
+Retouches du moteur par rapport au gabarit, à reporter si le gabarit évolue : fond de carte en `blob:`, chiffres absents masqués, carte « Description » (`day.desc`), « Difficultés » masquée si vide, pastille gardé/autonomie facultative, barre « textes IA » masquée par `DOS.sansIA` sauf si `DOS.avecIA`, nombre de jours compté même sans D+, tableau « Conditions » sur l'accueil quand il n'y a qu'une option, images du tableau lues dans `moteur/`, situations avalancheuses présentées comme lues dans le bulletin, page Météo qui commence par les prévisions et sans tableau vide, date de la nuit lue dans `nuitIso` pour les saisies, page Transport cachée si elle est vide. `extra` accepte `at:'haut'` et `at:` identifiant d'un jour, comme le gabarit.
 
 ## Pentes
 
@@ -50,6 +52,15 @@ Même méthode que `outils/pentes_jour.py`. Aucune pente n'est donnée si la tra
 - Fiche : passe par l'impression du navigateur, qui sait enregistrer en PDF. Ni météo ni bulletin dessus, ils changent.
 - Cartes hors ligne : applis officielles de France et de Suisse, selon les pays traversés. Pas d'équivalent retenu pour l'Italie.
 
+## Variantes et départ
+
+- `variantes.js` : le parcours prévu est le jour lui-même. « Prévoir ce parcours » l'échange avec la variante ; la nuit ne change pas. Un seul repli par jour.
+- Courses proches : itinéraires à ski camptocamp dont la fiche est à moins de 8 km du départ ou de l'arrivée du jour, 200 au plus. Orientation, cotation et D+ viennent de la fiche.
+- Bulletin en face d'un parcours : niveau au point haut et orientations en commun. L'appli ne conseille pas et ne dit jamais qu'un parcours est sûr.
+- `carnet.js` : texte camptocamp relu à chaque ouverture, mot pour mot, sans les images, avec auteurs et licence. Un topo déjà imprimé n'est pas répété.
+- `calendrier.js` : J-3 et midi sont comptés à l'heure de Paris. Le gel des places est dans l'affichage, pas sur le serveur.
+- L'archive contient le carnet et la fiche en HTML, lisibles sans réseau. Le PDF passe par l'impression.
+
 ## Partage et places des refuges
 
 - Le lien contient un numéro secret de 128 bits : l'avoir suffit pour lire le raid et saisir une place. Changer ou effacer le raid demande une clé, gardée sur l'appareil de l'auteur, jamais dans l'export.
@@ -63,7 +74,7 @@ Même méthode que `outils/pentes_jour.py`. Aucune pente n'est donnée si la tra
 
 - Adresse : `/mcp`, protocole MCP, sans compte ni clé d'API. L'IA tourne chez son fournisseur ; l'appli n'en appelle aucune.
 - « Donner l'accès à une IA » crée un second lien, privé, à coller dans la conversation. Chaque outil le demande. « Couper l'accès » l'annule tout de suite.
-- Outils : lire le raid, chercher un topo ou un lieu sur camptocamp, lire un topo, l'importer avec les règles fixes de l'appli, ajouter une option, compléter un jour.
+- Outils : lire le raid, chercher un topo ou un lieu sur camptocamp, lire un topo, l'importer avec les règles fixes de l'appli, ajouter une option, compléter un jour, chercher les courses proches, proposer une variante.
 - L'IA n'efface rien, et ne remplace un champ rempli par une personne ou un topo que si on le lui demande. Elle ne donne ni trace ni coordonnées : seulement des numéros camptocamp, que le serveur va lire.
 - Ses champs portent « ✦ IA » dans l'éditeur et le dossier, jusqu'à ce qu'une personne les modifie.
 - Ses ajouts arrivent dans l'éditeur en 20 secondes. Si tu as modifié le raid entre-temps, les deux versions sont réunies par option et par jour (`fusion.js`) ; sur un même jour modifié des deux côtés, la tienne gagne.

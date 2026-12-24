@@ -1,5 +1,5 @@
 // Ce que l'IA a le droit d'écrire dans un raid, vérifié côté serveur. Elle ajoute et complète ; elle n'efface rien.
-import { jourVide, nouvelId } from '../public/lib/stock.js';
+import { jourVide, MAX_VARIANTES, nouvelId } from '../public/lib/stock.js';
 
 const OPTIONS = 12, vide = (v) => v == null || v === '' || (Array.isArray(v) && !v.length);
 const NOMS = { titre: 'titre', texte: 'description', up: 'D+', dn: 'D−', km: 'distance', max: 'point haut', cot: 'cotation', nuit: 'nuit', passages: 'passages', traces: 'trace' };
@@ -34,6 +34,15 @@ export function appliquer(raid, op) {
     const faits = poser(j, op.champs, op.source, op.remplacer === true);
     if (!faits.length && !op.champs.topo) throw new Error('Rien à écrire : donne au moins un champ.');
     return { ecrit: faits };
+  }
+  // La personne choisit le parcours prévu et le repli : l'IA ne fait que proposer.
+  if (op?.type === 'variante') {
+    const j = raid.options.find((x) => x.id === op.option)?.jours[op.jour - 1], v = op.variante;
+    if (!j) throw new Error('Option ou jour inconnu : relis le raid pour avoir les bons numéros.');
+    if (j.variantes.length >= MAX_VARIANTES) throw new Error(`Ce jour a déjà ${MAX_VARIANTES} variantes.`);
+    if ([j, ...j.variantes].some((x) => [x.origine, ...x.topos].some((t) => t?.url === v.topos[0].url))) throw new Error('Ce parcours est déjà dans ce jour.');
+    j.variantes.push({ ...v, id: nouvelId(), repli: false, ia: ['choix'] });
+    return { ajoute: v.titre };
   }
   throw new Error('Demande inconnue.');
 }
