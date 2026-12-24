@@ -15,7 +15,8 @@ const ecart = (a, b) => Math.round((new Date(`${b}T12:00:00Z`) - new Date(`${a}T
 const plus = (j, n) => { const d = new Date(`${j}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const court = (j) => `${j.slice(8, 10)}/${j.slice(5, 7)}`;
 const heure = (t) => new Date(t).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(' ', ' à ').replace(':', ' h ').replace(' h 00', ' h');
-const OF = { SW: 'SO', W: 'O', NW: 'NO' }, orient = (o) => OF[o] || o;
+export const OF = { SW: 'SO', W: 'O', NW: 'NO' };
+export const orient = (o) => OF[o] || o;
 const SIT = { fraiche: 'neige fraîche', ventee: 'neige ventée', persistante: 'couche fragile persistante', humide: 'neige humide', glissement: 'glissement' };
 
 // Point haut d'un jour : sur le profil calculé s'il existe, sinon le plus haut des passages et du refuge.
@@ -100,7 +101,7 @@ export function versChoix(raid, C) {
     note: 'Neige, vent et isotherme : médiane de plusieurs modèles, au point haut de chaque jour. Points et modèles : page Météo de chaque option. Hypothèse haute : un modèle sur quatre prévoit plus.' };
 }
 
-const ligneBulletin = (b) => `Danger <b>${b.haut && b.bas !== b.haut ? `${b.haut} au-dessus de ${nf(b.seuil)} m, ${b.bas} en dessous` : b.n}</b>${b.or.length && b.or.length < 8 ? `, surtout ${b.or.map(orient).join(', ')}` : ''}${b.sit.length ? `. Situations : ${b.sit.map((s) => SIT[s]).join(', ')}` : ''}`;
+export const ligneBulletin = (b) => `Danger <b>${b.haut && b.bas !== b.haut ? `${b.haut} au-dessus de ${nf(b.seuil)} m, ${b.bas} en dessous` : b.n}</b>${b.or.length && b.or.length < 8 ? `, surtout ${b.or.map(orient).join(', ')}` : ''}${b.sit.length ? `. Situations : ${b.sit.map((s) => SIT[s]).join(', ')}` : ''}`;
 const ligneStation = (s) => `${esc(s.nom)}, ${nf(s.alt)} m : <b>${nf(s.cm)} cm</b>`;
 const ligneMeteo = (m) => [m.cm != null && `Neige ${nf(m.cm)}${Math.round(m.p75) > Math.round(m.cm) ? `–${nf(m.p75)}` : ''} cm`, m.raf != null && `rafales ${nf(m.raf)} km/h`, m.iso != null && `0 °C vers ${nf(Math.round(m.iso / 50) * 50)} m`, m.tmin != null && `${m.tmin} à ${m.tmax} °C`].filter(Boolean).join(', ');
 const table = (h, L) => `<div class="scroll"><table class="stack"><thead><tr>${h.map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>${L.map((l) => `<tr>${l.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -125,6 +126,7 @@ export function completer(D, C) {
     });
     const lignes = [...o.avant, ...o.jours].filter((x) => x.m), M = [...new Set(lignes.flatMap((x) => x.m.modeles))], B = [...new Map(o.jours.filter((x) => x.b).map((x) => [x.b.zone, x.b])).values()];
     r.extra = [
+      ...(r.extra || []).filter((x) => x.at !== 'meteo'),
       { at: 'meteo', h: 'Prévision par jour', html: lignes.length ? `${table(['Jour', 'Point', 'Neige', 'Rafales', '0 °C', 'Températures'], lignes.map((x) => { const i = o.jours.indexOf(x), m = x.m;
         return [`${i < 0 ? '' : `<b>J${i + 1}</b> `}${court(x.d)}`, `${esc(x.p.nom)}${x.p.alt ? `, ${nf(x.p.alt)} m` : ''}`, m.cm == null ? '–' : `${nf(m.cm)}${Math.round(m.p75) > Math.round(m.cm) ? `–${nf(m.p75)}` : ''} cm`,
           m.raf == null ? '–' : `<b>${nf(m.raf)} km/h</b>${m.modeles.length > 1 ? `<br><span class="small">de ${nf(m.rafMin)} à ${nf(m.rafMax)}, ${m.modeles.length} modèles</span>` : `<br><span class="small">${m.modeles[0]} seul</span>`}`,

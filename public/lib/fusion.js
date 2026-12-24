@@ -4,7 +4,9 @@ import { verifier } from './stock.js';
 
 const empreinte = (x) => { let a = 5381, b = 52711; for (const c of JSON.stringify(x)) { const n = c.codePointAt(0); a = Math.imul(a, 33) ^ n; b = Math.imul(b, 31) ^ n; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
 const tete = ({ jours, ...o }) => empreinte(o);
-export const empreintes = (raid) => Object.fromEntries(verifier(raid).options.map((o) => [o.id, [tete(o), ...o.jours.map(empreinte)]]));
+// Les champs ajoutés après coup ne comptent que remplis : les empreintes déjà enregistrées restent valables.
+const jour = ({ or, variantes, ...j }) => empreinte({ ...j, ...(or.length ? { or } : {}), ...(variantes.length ? { variantes } : {}) });
+export const empreintes = (raid) => Object.fromEntries(verifier(raid).options.map((o) => [o.id, [tete(o), ...o.jours.map(jour)]]));
 
 const memes = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 export function fusionner(local, serveur, base = {}) {

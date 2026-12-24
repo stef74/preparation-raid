@@ -33,7 +33,11 @@
 #partage h2:not(:first-child){margin-top:22px}#ia-corps ol{margin:0 0 12px;padding-left:22px;display:grid;gap:12px}#ia-corps li button{margin-top:8px}.adr{overflow-wrap:anywhere}#ia-corps textarea{margin-top:10px}
 .choisie{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 8px}.choisie:empty{display:none}#validation{max-width:none}
 .pile{display:grid;gap:16px;margin-top:8px}#prep .grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}#prep .ch.large{grid-column:1/-1}#prep textarea{min-height:88px}
-.dls{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.dl{font:600 15px/1.2 var(--f-body);min-height:44px;min-width:44px;padding:8px 14px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);cursor:pointer}
+.dl{text-decoration:none;display:inline-flex;align-items:center}.dl.plein{background:var(--sky);color:var(--on-sky);border-color:var(--sky)}.dl:disabled{opacity:.5}.dls{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.dl{font:600 15px/1.2 var(--f-body);min-height:44px;min-width:44px;padding:8px 14px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);cursor:pointer}
 #fiche{display:none}
 @media print{body:has(#fiche)>:not(#fiche){display:none!important}#fiche{display:block;color:#000;font:11pt/1.4 var(--f-body)}#fiche h1{font-size:20pt;margin:0 0 4pt}#fiche h2{font-size:13pt;margin:10pt 0 3pt}#fiche p{margin:0 0 5pt}#fiche table{width:100%;border-collapse:collapse;min-width:0}#fiche :is(th,td){border:.5pt solid #999;padding:3pt 5pt;text-align:left;vertical-align:top;font-size:9.5pt}#fiche tr{break-inside:avoid}#fiche h2{break-after:avoid}}
 .infos .card ul{padding-left:20px}
+.vars{display:grid;gap:10px;border-top:1px dashed var(--line);padding-top:12px}.vars h3{margin:0;font-size:17px}
+.vars ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.vars li{border:1px solid var(--line);border-radius:6px;padding:10px 12px;display:grid;gap:8px}.vars li p{margin:0}.vars li>div{display:flex;flex-wrap:wrap;gap:8px}
+.vars .pistes{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:4px 12px}.vars .pistes label{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;align-items:start;min-height:44px;padding:8px 0;border-bottom:1px solid var(--line)}
+.grid2>div>section{margin-top:22px}

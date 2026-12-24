@@ -31,7 +31,7 @@ test('connecteur : ouverture, liste des outils, lien refusé', async () => {
   const i = await P.rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 't', version: '1' } });
   assert.equal(i.result.serverInfo.name, 'preparation-raid'); assert.match(i.result.instructions, /N'invente rien/);
   const L = (await P.rpc('tools/list', {})).result.tools;
-  assert.deepEqual(L.map((t) => t.name), ['lire_raid', 'chercher_camptocamp', 'lire_topo', 'importer_topo', 'ajouter_option', 'completer_jour']);
+  assert.deepEqual(L.map((t) => t.name), ['lire_raid', 'chercher_camptocamp', 'lire_topo', 'importer_topo', 'ajouter_option', 'completer_jour', 'courses_proches', 'ajouter_variante']);
   assert.equal(L[0].annotations.readOnlyHint, true); assert.equal(L[4].annotations.readOnlyHint, false);
   assert.match((await P.outil('lire_raid', { lien: 'https://x/dossier?partage=abc' })).erreur, /lien privé/);
   assert.match((await P.outil('lire_raid', { lien: `${P.id}-${P.cle}` })).erreur, /plus valable/);
@@ -56,6 +56,13 @@ test('connecteur : l\'IA complète sans écraser, avec marque et sources réelle
   const c = raid(); c.options[0].source = { type: 'camptocamp', url: 'https://www.camptocamp.org/routes/1', licence: { id: 'CC-BY-SA-3.0', url: 'https://x' } }; c.options[0].jours[0].texte = 'T';
   assert.match(versDossier(c).raids[0].days[0].desc, /camptocamp/); c.options[0].jours[0].ia = ['texte']; assert.doesNotMatch(versDossier(c).raids[0].days[0].desc, /camptocamp/);
   assert.equal(versDossier(raid()).avecIA, false);
+});
+
+test('connecteur : l\'IA propose une variante, la personne choisit', async () => {
+  const P = await preparer(), a = { option: 'opt1', jour: 2, itineraire: 555 };
+  assert.equal((await P.outil('ajouter_variante', a)).trace, true); assert.match((await P.outil('ajouter_variante', a)).erreur, /déjà dans ce jour/);
+  const v = (await P.lire()).raid.options[0].jours[1].variantes[0]; assert.deepEqual(v.ia, ['choix']); assert.equal(v.repli, false); assert.equal(v.up, 800); assert.equal(v.traces[0].length, 200);
+  assert.match((await P.outil('courses_proches', { option: 'opt1', jour: 1 })).erreur, /aucune position/); assert.equal((await P.outil('lire_raid')).options[0].jours[1].variantes[0].trace, true);
 });
 
 test('connecteur : accès coupé, clé de l\'IA limitée', async () => {

@@ -4,14 +4,15 @@ import { proposerNuits, couperAuxIndices } from './lib/coupe.js';
 import { refugesProches } from './lib/refuges.js';
 import { calculerProfil } from './lib/profil.js';
 import { controleTrace, cumul } from './lib/geo.js';
+import { centres, depuisTopo, echanger, orientations } from './lib/variantes.js';
 import { esc, lettre, totaux, valeur } from './lib/dossier.js';
 import { partager, renvoyer, arreter, adresse, accesIA, lirePlaces, messageIA, ouvrir } from './lib/partage.js';
 import { empreintes, fusionner } from './lib/fusion.js';
-import { lireRaids, ecrireRaids, verifier, nouvelId, jourVide, PREP } from './lib/stock.js';
+import { lireRaids, ecrireRaids, verifier, nouvelId, jourVide, MAX_VARIANTES, ORIENTATIONS, PREP } from './lib/stock.js';
 
 const $ = (s) => document.querySelector(s), COUL = ['--a', '--b', '--c', '--d'];
 const nf = (n) => Math.round(n).toLocaleString('fr-FR');
-let raids = lireRaids(), ouvert = null;
+let raids = lireRaids(), ouvert = null, recherche = null;
 const neuf = () => { const r = { id: nouvelId(), titre: '', depart: '', options: [], valide: null, prep: Object.fromEntries(PREP.map((k) => [k, ''])) }; raids.push(r); return r; };
 let raid = raids.find((r) => r.id === new URLSearchParams(location.search).get('raid')) || raids.at(-1) || neuf();
 
@@ -24,23 +25,41 @@ const chiffre = (l, j, k, u) => { const c = j.calc?.[k]; return `<label class="c
 const etatTrace = (j) => {
   if (!j.traces.length) return 'Aucune trace.';
   const c = controleTrace(j.traces[0]);
-  if (!c.ok) return `Trace non utilisée pour le calcul : ${c.motif}.`;
+  if (!c.ok) return `${j.calc?.ter ? `Pente la plus forte sous la trace : ${j.calc.ter.max}°, à vérifier : ` : 'Trace non utilisée pour le calcul : '}${c.motif}.`;
   return j.calc ? (j.calc.ter ? `Pente la plus forte sous la trace : ${j.calc.ter.max}°.` : `Profil calculé${j.calc.motif ? `, ${j.calc.motif}` : ''}.`) : 'Trace prête, profil à calculer.';
 };
+// Variantes d'un jour : liste, courses camptocamp proches à cocher, lien ou GPX.
+const OF = { SW: 'SO', W: 'O', NW: 'NO' }, orientFr = (L) => L.map((o) => OF[o] || o).join(', ');
+const faits = (x, or) => [x.up != null && `${nf(x.up)} m D+`, x.max != null && `${nf(x.max)} m`, x.cot && esc(x.cot), or.length && orientFr(or)].filter(Boolean).join(' · ');
+const urlDe = (x) => x.origine?.url || x.topos[0]?.url || '', numeroDe = (x) => numeroCamptocamp(urlDe(x));
+const varianteHtml = (v) => { const u = urlDe(v), c = v.traces.length && controleTrace(v.traces[0]);
+  return `<li data-v="${v.id}"><p><b>${/^https?:/.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(v.titre)}</a>` : esc(v.titre)}</b>${v.repli ? ' <span class="pill ok">Repli</span>' : ''}${ia(v, 'choix')}<br><span class="small">${faits({ up: valeur(v, 'up'), max: valeur(v, 'max'), cot: v.cot }, orientations(v))}${v.calc?.ter ? ` · pente max ${v.calc.ter.max}°` : ''}${!c ? ' · pas de trace, ajoute un GPX' : c.ok ? '' : ` · ${c.motif}`}</span></p>
+<div><button class="s" data-a="v-defaut">Prévoir ce parcours</button><button class="s" data-a="v-repli">${v.repli ? 'Ne plus être le repli' : 'Choisir comme repli'}</button>${v.ia.includes('choix') ? '<button class="s" data-a="v-garder">Garder</button>' : ''}<label class="bt s">GPX<input type="file" data-a="gpx-v" accept=".gpx,application/gpx+xml"></label><button class="s" data-a="v-retirer">Retirer</button></div></li>`; };
+const cotation = (c) => parseFloat(c) || null;
+const pistes = (o, j, k) => {
+  const R = recherche; if (!R || R.o !== o.id || R.k !== k) return '';
+  if (!R.L) return `<p role="status">${R.erreur ? esc(R.erreur) : 'Recherche sur camptocamp…'}</p>`;
+  const pris = new Set([j, ...j.variantes].map(numeroDe)), L = R.L.filter((x) => (!R.or || orientations(x).includes(R.or)) && (!R.cot || (cotation(x.cot) != null && cotation(x.cot) < R.cot + 1)));
+  return `<div class="ligne"><label class="ch">Orientation<select data-r="or"><option value="">Toutes</option>${ORIENTATIONS.map((x) => `<option value="${x}"${R.or === x ? ' selected' : ''}>${OF[x] || x}</option>`).join('')}</select></label><label class="ch">Cotation max<select data-r="cot"><option value="">Toutes</option>${[1, 2, 3, 4].map((x) => `<option value="${x}"${R.cot === x ? ' selected' : ''}>${x}.x</option>`).join('')}</select></label><button class="s" data-a="v-fermer">Fermer la liste</button></div>
+<p class="small" style="margin:0">${L.length} course${L.length > 1 ? 's' : ''} à moins de 8 km du départ ou de l'arrivée, à vol d'oiseau.</p><div class="pistes" role="group" aria-label="Courses proches">${L.map((x) => `<label><input type="checkbox" data-c2c="${x.id}"${pris.has(x.id) ? ' checked' : ''}${numeroDe(j) === x.id ? ' disabled' : ''}><span>${esc(x.titre)}<br><span class="small">${[faits(x, orientations(x)), `à ${(x.d / 1000).toFixed(1).replace('.', ',')} km`, x.trace && 'avec trace'].filter(Boolean).join(' · ')}</span></span></label>`).join('') || '<p>Rien avec ces filtres.</p>'}</div>`;
+};
+const variantesHtml = (o, j, k) => `<section class="vars"><h3>Variantes${j.variantes.length ? ` (${j.variantes.length})` : ''}</h3>${j.variantes.length ? `<ul>${j.variantes.map(varianteHtml).join('')}</ul>` : ''}${pistes(o, j, k)}
+<div class="ligne">${recherche?.o === o.id && recherche.k === k ? '' : '<button class="s" data-a="v-chercher">Courses camptocamp proches</button>'}<label class="ch large">Lien camptocamp<input data-lien-v inputmode="url" placeholder="https://www.camptocamp.org/routes/…"></label><button class="s" data-a="v-lien">Ajouter</button><label class="bt s">Ajouter un GPX<input type="file" data-a="gpx-n" accept=".gpx,application/gpx+xml"></label></div></section>`;
 const jourHtml = (j, k, n, i) => `<details class="jour" data-j="${k}"${ouvert === `${i}-${k}` ? ' open' : ''}><summary><span>J${k + 1}</span><b>${esc(j.titre) || 'Sans titre'}</b><span class="n">${valeur(j, 'up') != null ? `${nf(valeur(j, 'up'))} m D+` : ''}</span></summary><div class="corps">
 <div class="ligne"><label class="ch large"><span>Étape${ia(j, 'titre')}</span><input data-k="titre" maxlength="300" value="${esc(j.titre)}" placeholder="Départ, col, refuge"></label>${k < n - 1 ? `<label class="ch large"><span>Nuit${ia(j, 'nuit')}</span><input data-k="nuit" maxlength="200" value="${esc(j.nuit?.nom)}" placeholder="Refuge"></label>` : ''}</div>
 <div class="ligne">${chiffre('D+ (m)', j, 'up', 'm')}${chiffre('D− (m)', j, 'dn', 'm')}${chiffre('Distance (km)', j, 'km', 'km')}${chiffre('Point haut (m)', j, 'max', 'm')}<label class="ch"><span>Cotation${ia(j, 'cot')}</span><input data-k="cot" maxlength="40" value="${esc(j.cot)}" placeholder="2.3 E1"></label></div>
 <label class="ch"><span>Description${ia(j, 'texte')}</span><textarea data-k="texte" maxlength="20000">${esc(j.texte)}</textarea></label>
 <p class="small" style="margin:0">${esc(etatTrace(j))}</p>
-<div class="ligne"><label class="bt s">${j.traces.length ? 'Remplacer le GPX' : 'Ajouter le GPX du jour'}<input type="file" data-a="gpx" accept=".gpx,application/gpx+xml"></label>${k < n - 1 ? '<button class="s" data-a="fusion">Fusionner avec le jour suivant</button>' : ''}<button class="s" data-a="apres">Insérer un jour après</button>${n > 1 ? '<button class="s" data-a="retirer">Retirer ce jour</button>' : ''}</div></div></details>`;
-const aCalculer = (o) => o.jours.filter((j) => j.traces.length && !j.calc && controleTrace(j.traces[0]).ok).length;
+<div class="ligne"><label class="bt s">${j.traces.length ? 'Remplacer le GPX' : 'Ajouter le GPX du jour'}<input type="file" data-a="gpx" accept=".gpx,application/gpx+xml"></label>${k < n - 1 ? '<button class="s" data-a="fusion">Fusionner avec le jour suivant</button>' : ''}<button class="s" data-a="apres">Insérer un jour après</button>${n > 1 ? '<button class="s" data-a="retirer">Retirer ce jour</button>' : ''}</div>${variantesHtml(raid.options[i], j, k)}</div></details>`;
+const parcours = (o) => o.jours.flatMap((j) => [j, ...j.variantes]);
+const aCalculer = (o) => parcours(o).filter((j) => j.traces.length && !j.calc && controleTrace(j.traces[0]).ok).length;
 const bilan = (o) => { const T = totaux(o); return [`${T.jours} jour${T.jours > 1 ? 's' : ''}`, T.up != null && `${nf(T.up)} m D+`, T.haut && `point haut ${nf(T.haut)} m`].filter(Boolean).join(' · '); };
 function dessiner() {
   $('#choix').innerHTML = raids.map((r) => `<option value="${r.id}"${r === raid ? ' selected' : ''}>${esc(r.titre) || 'Raid sans titre'}</option>`).join('');
   $('#titre').value = raid.titre; $('#depart').value = raid.depart; $('#groupe').value = raid.groupe || ''; $('#voir').href = `dossier?raid=${raid.id}`; $('#voir').hidden = !raid.options.length;
   dessinerPartage();
   const carteOption = (o, i) => `<section class="card option" data-o="${i}" style="--oc:var(${COUL[i % 4]})"><header><span class="lt" aria-hidden="true">${lettre(i)}</span><label class="ch large"><span>Option ${lettre(i)}${ia(o, 'nom')}</span><input data-k="nom" maxlength="300" value="${esc(o.nom)}"></label><button class="s" data-a="oter">Retirer l'option</button></header>${o.id === raid.valide ? '<p class="choisie"><span class="pill ok">Option validée</span><button class="s" data-a="devalider">Revenir au choix</button></p>' : o.jours.length ? `<p class="choisie"><button data-a="valider">Valider cette option</button></p>` : ''}
-<p class="bilan">${bilan(o)}</p>${o.avis?.length ? `<ul class="avis">${o.avis.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}${o.jours.map((j, k) => jourHtml(j, k, o.jours.length, i)).join('')}${aCalculer(o) ? `<p><button data-a="calcul">Calculer profils et pentes (${aCalculer(o)} j)</button></p>` : ''}</section>`;
+<p class="bilan">${bilan(o)}</p>${o.avis?.length ? `<ul class="avis">${o.avis.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}${o.jours.map((j, k) => jourHtml(j, k, o.jours.length, i)).join('')}${aCalculer(o) ? `<p><button data-a="calcul">Calculer profils et pentes (${aCalculer(o)})</button></p>` : ''}</section>`;
   const H = raid.options.map(carteOption), v = raid.options.findIndex((o) => o.id === raid.valide), autres = H.filter((_, i) => i !== v);
   $('#options').innerHTML = v < 0 ? H.join('') : `${H[v]}${autres.length ? `<details class="autres"><summary>Autres options étudiées (${autres.length})</summary><div class="pile">${autres.join('')}</div></details>` : ''}`;
   $('#prep').hidden = v < 0; PREP.forEach((k) => { $(`#prep [data-p-k="${k}"]`).value = raid.prep[k]; });
@@ -130,16 +149,16 @@ const prompterCopie = (t) => { const z = document.createElement('textarea'); z.r
 
 /* ---------- options ---------- */
 async function calculer(o) {
-  const r = raids.find((x) => x.options.includes(o)), L = o.jours.filter((j) => j.traces.length && !j.calc && controleTrace(j.traces[0]).ok), rates = [];
+  const r = raids.find((x) => x.options.includes(o)), L = parcours(o).filter((j) => j.traces.length && !j.calc && controleTrace(j.traces[0]).ok), rates = [];
   calculs++;
   for (const [n, j] of L.entries()) {
-    dire(`Profil et pentes : jour ${n + 1} sur ${L.length}…`);
+    dire(`Profil et pentes : parcours ${n + 1} sur ${L.length}…`);
     const t = j.traces[0];
     try { const c = await calculerProfil(t); if (j.traces[0] === t) j.calc = c; } catch (e) { rates.push(e.message); }
     garder(r); dessiner();
   }
   calculs--;
-  dire(rates.length ? `Calcul impossible pour ${rates.length} jour${rates.length > 1 ? 's' : ''} : ${rates[0]}. Relance le calcul plus tard.` : L.length ? 'Profils et pentes calculés.' : '', !!rates.length);
+  dire(rates.length ? `Calcul impossible pour ${rates.length} parcours : ${rates[0]}. Relance le calcul plus tard.` : L.length ? 'Profils et pentes calculés.' : '', !!rates.length);
 }
 async function ajouter(option, avis = []) {
   const o = { ...verifier({ id: 'tmp', options: [option] }).options[0], avis };
@@ -237,6 +256,15 @@ $('#importer').addEventListener('change', async (e) => {
   try { const r = verifier(JSON.parse(await e.target.files[0].text())); if (raids.some((x) => x.id === r.id)) r.id = nouvelId(); raids.push(r); raid = r; garder(); dire('Raid importé.'); dessiner(); } catch (x) { dire(x instanceof SyntaxError ? 'Ce fichier n\'est pas lisible.' : x.message, true); }
   e.target.value = '';
 });
+// Raid d'exemple : une copie à soi, à modifier ou supprimer. Déjà ouverte, on y revient sans l'écraser.
+async function ouvrirExemple() {
+  const r = await fetch('exemple.json'); if (!r.ok) throw new Error('L\'exemple n\'a pas pu être lu. Réessaie plus tard.');
+  const x = verifier(await r.json()), vide = !raid.titre && !raid.options.length && !raid.depart && !raid.partage ? raid : null, la = raids.find((y) => y.id === x.id);
+  if (vide) raids = raids.filter((y) => y !== vide);
+  if (!la) raids.push(x);
+  raid = la || x; ouvert = null; garder(); direPartage(); dessiner(); dire(la ? 'Ta copie de l\'exemple est ouverte.' : 'Exemple ouvert : une copie à toi, à modifier ou supprimer.');
+}
+$('#exemple').addEventListener('click', (e) => occupe(e.target, ouvrirExemple));
 document.querySelectorAll('[name=src]').forEach((x) => x.addEventListener('change', () => { document.querySelectorAll('form[data-src]').forEach((f) => { f.hidden = f.dataset.src !== x.value; }); dire(); }));
 $('form[data-src=topo]').addEventListener('submit', (e) => { e.preventDefault(); occupe(e.submitter, async () => {
   const n = numeroCamptocamp($('#lien').value);
@@ -276,33 +304,78 @@ $('#options').addEventListener('input', (e) => {
 });
 $('#options').addEventListener('toggle', (e) => { if (e.target.matches('.jour')) { const id = `${e.target.closest('[data-o]').dataset.o}-${e.target.dataset.j}`; if (e.target.open) ouvert = id; else if (ouvert === id) ouvert = null; } }, true);
 $('#options').addEventListener('click', (e) => {
-  const a = e.target.dataset.a; if (!a || a === 'gpx') return;
+  const a = e.target.dataset.a; if (!a || a.startsWith('gpx')) return;
   const { o, j, k } = cible(e.target), i = raid.options.indexOf(o);
   if (a === 'calcul') return occupe(e.target, () => calculer(o));
   if (a === 'valider') return occupe(e.target, () => valider(o));
   if (a === 'devalider') raid.valide = null;
+  if (a.startsWith('v-')) return actionVariante(e.target, a.slice(2), o, j, k);
   if (a === 'oter') { raid.options.splice(i, 1); if (raid.valide === o.id) raid.valide = null; }
   if (a === 'retirer') o.jours.splice(k, 1);
   if (a === 'apres') { o.jours.splice(k + 1, 0, jourVide()); ouvert = `${i}-${k + 1}`; }
   if (a === 'fusion') {
     const s = o.jours[k + 1], som = (x, y) => (x != null && y != null ? x + y : null), t = j.traces.length === 1 && s.traces.length === 1 ? [[...j.traces[0], ...s.traces[0]]] : [];
     o.jours.splice(k, 2, { ...j, titre: [j.titre, s.titre].filter(Boolean).join(' puis '), texte: [j.texte, s.texte].filter(Boolean).join('\n\n'), up: som(j.up, s.up), dn: som(j.dn, s.dn), km: som(j.km, s.km), max: j.max != null && s.max != null ? Math.max(j.max, s.max) : null,
-      nuit: s.nuit, passages: [...j.passages, ...(j.nuit?.lat ? [j.nuit] : []), ...s.passages], topos: [...j.topos, ...s.topos], traces: t, origine: t.length ? j.origine : null, calc: null });
+      nuit: s.nuit, passages: [...j.passages, ...(j.nuit?.lat ? [j.nuit] : []), ...s.passages], topos: [...j.topos, ...s.topos], traces: t, origine: t.length ? j.origine : null, calc: null, variantes: [...j.variantes, ...s.variantes.map((v) => ({ ...v, repli: v.repli && !j.variantes.some((x) => x.repli) }))].slice(0, MAX_VARIANTES) });
   }
   garder(); dessiner();
 });
+// Une variante ajoutée garde le parcours prévu : seule la personne en change.
+async function ajouterC2c(o, j, id) {
+  if ([j, ...j.variantes].some((x) => numeroDe(x) === id)) throw new Error('Ce parcours est déjà dans ce jour.');
+  if (j.variantes.length >= MAX_VARIANTES) throw new Error(`${MAX_VARIANTES} variantes au plus par jour.`);
+  dire('Lecture du topo…'); j.variantes.push(depuisTopo(await lireTopo(id))); garder(); dessiner(); dire('Variante ajoutée.');
+  await calculer(o);
+}
+async function actionVariante(el, a, o, j, k) {
+  if (a === 'fermer') { recherche = null; return dessiner(); }
+  if (a === 'lien') { const c = el.closest('.vars').querySelector('[data-lien-v]'), n = numeroCamptocamp(c.value); return occupe(el, async () => { if (!n) throw new Error('Colle l\'adresse d\'un itinéraire camptocamp.'); await ajouterC2c(o, j, n); }); }
+  if (a === 'chercher') {
+    const C = centres(o, k), R = { o: o.id, k, L: null, or: '', cot: 0 };
+    if (!C.length) return dire('Pas de position pour ce jour : ajoute un GPX, ou un refuge venu d\'un topo.', true);
+    recherche = R; dessiner();
+    try {
+      const L = await Promise.all(C.map(async (c) => { const r = await fetch(`/api/topo/camptocamp/autour/${c}`), x = await r.json().catch(() => ({})); if (!r.ok) throw new Error(x.erreur || `le relais répond ${r.status}`); return x; }));
+      R.L = [...new Map(L.flat().sort((x, y) => y.d - x.d).map((x) => [x.id, x])).values()].sort((x, y) => x.d - y.d);
+    } catch (x) { R.erreur = x.message; }
+    if (recherche === R) dessiner();
+    return;
+  }
+  const v = j.variantes.find((x) => x.id === el.closest('[data-v]').dataset.v);
+  if (a === 'retirer') j.variantes = j.variantes.filter((x) => x !== v);
+  if (a === 'defaut') echanger(j, v);
+  if (a === 'repli') { const oui = !v.repli; j.variantes.forEach((x) => { x.repli = false; }); v.repli = oui; }
+  if (['repli', 'garder'].includes(a)) v.ia = v.ia.filter((c) => c !== 'choix');
+  garder(); dessiner();
+}
 $('#options').addEventListener('change', async (e) => {
-  if (e.target.dataset.a !== 'gpx' || !e.target.files.length) return;
-  const { o, j } = cible(e.target), f = e.target.files[0];
+  const { r: filtre, c2c } = e.target.dataset;
+  if (filtre) { recherche[filtre] = filtre === 'cot' ? Number(e.target.value) : e.target.value; dessiner(); document.querySelector(`[data-r="${filtre}"]`)?.focus(); return; }
+  if (c2c) {
+    const { o, j } = cible(e.target), id = Number(c2c), y = e.target.closest('.pistes').scrollTop, coche = e.target.checked;
+    e.target.disabled = true;
+    try { if (coche) await ajouterC2c(o, j, id); else { j.variantes = j.variantes.filter((x) => numeroDe(x) !== id); garder(); dessiner(); } } catch (x) { dire(x.message, true); dessiner(); }
+    const L = document.querySelector('.pistes'); if (L) { L.scrollTop = y; L.querySelector(`[data-c2c="${c2c}"]`)?.focus({ preventScroll: true }); }
+    return;
+  }
+  if (!e.target.dataset.a?.startsWith('gpx') || !e.target.files.length) return;
+  const quoi = e.target.dataset.a, { o, j: jour } = cible(e.target), f = e.target.files[0];
+  const j = quoi === 'gpx' ? jour : quoi === 'gpx-v' ? jour.variantes.find((x) => x.id === e.target.closest('[data-v]').dataset.v) : { ...jourVide(f.name.replace(/\.gpx$/i, '')), id: nouvelId(), repli: false };
   try {
     const T = lireGpx(await f.text()).sort((a, b) => b.pts.length - a.pts.length);
     j.traces = T.map((t) => arrondir(t.pts)); j.origine = { nom: f.name }; j.calc = null; o.avis = [];
+    if (quoi === 'gpx-n') { if (jour.variantes.length >= MAX_VARIANTES) throw new Error(`${MAX_VARIANTES} variantes au plus par jour.`); jour.variantes.push(verifier({ options: [{ jours: [{ variantes: [j] }] }] }).options[0].jours[0].variantes[0]); }
     const c = controleTrace(j.traces[0]); garder(); dessiner();
     if (c.ok) await calculer(o); else dire(`Trace ajoutée, mais sans calcul : ${c.motif}.`, true);
   } catch (x) { dire(`${f.name} : ${x.message}`, true); }
 });
+// Venu du rappel du soir : le jour à décider est déjà ouvert.
+const jourDemande = new URLSearchParams(location.search).get('jour'), rang = raid.options.findIndex((o) => o.id === raid.valide);
+if (/^\d{1,2}$/.test(jourDemande || '') && rang >= 0) ouvert = `${rang}-${+jourDemande}`;
 dessiner();
+if (ouvert) $('.jour[open]')?.scrollIntoView();
 // Modifications restées sur l'appareil à la dernière visite.
 raids.filter((r) => r.partage?.du).forEach(envoyer);
 relever();
 if (new URLSearchParams(location.search).has('ia')) dire('Ce lien privé est pour ton IA : colle-le dans une conversation avec elle.');
+if (new URLSearchParams(location.search).has('exemple')) { history.replaceState(null, '', location.pathname); occupe($('#exemple'), ouvrirExemple); }

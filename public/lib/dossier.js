@@ -35,7 +35,10 @@ const bulletins = (pays) => (pays === 'FR' || pays === 'CH' ? [BULLETINS[pays]] 
 const IA = '<span class="ia-m" title="Écrit par une IA, à vérifier">✦ IA</span>';
 const NOMS_IA = { titre: 'titre', up: 'D+', dn: 'D−', km: 'distance', max: 'point haut', cot: 'cotation', nuit: 'nuit', passages: 'passages' };
 const paragraphes = (t) => esc(t).split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
-const licence = (o) => (o?.licence ? `Contributeurs camptocamp, <a href="${lien(o.licence.url)}" target="_blank" rel="noopener">${esc(o.licence.id)}</a>.` : '');
+// Les itinéraires camptocamp sont collectifs ; ailleurs, l'auteur est dans le nom de la source.
+const licence = (o) => (o?.licence ? `${/camptocamp\.org\/routes/.test(o.url) ? 'Contributeurs camptocamp, ' : ''}<a href="${lien(o.licence.url)}" target="_blank" rel="noopener">${esc(o.licence.id)}</a>.` : '');
+
+const origine = (x) => (x.origine?.url ? `<a href="${lien(x.origine.url)}" target="_blank" rel="noopener">${esc(x.origine.nom)}</a>. ${licence(x.origine)}` : `GPX : ${esc(x.origine?.nom || 'fichier ajouté')}.`);
 
 function descriptif(j, o) {
   const m = (j.ia || []).filter((c) => NOMS_IA[c]).map((c) => NOMS_IA[c]), t = j.texte ? paragraphes(j.texte) + (o.source.type === 'camptocamp' && !j.ia?.includes('texte') ? `<p class="small">${licence(o.source)}</p>` : '') : '';
@@ -47,6 +50,7 @@ function jour(j, k, o, depart, img) {
   const der = k === o.jours.length - 1, P = [...j.passages, ...(j.nuit?.lat && !der ? [j.nuit] : [])];
   P.forEach((p) => pins.push([p.lat, p.lon, esc(p.nom)]));
   pas.forEach((p) => pins.push([p.lat, p.lon, `P${p.n}`]));
+  const R = j.variantes?.find((v) => v.repli && v.traces.length);
   const topo = [...j.topos.map((t) => [lien(t.url), esc(t.nom)])];
   if (o.source.url && !topo.some((t) => t[0] === lien(o.source.url))) topo.unshift([lien(o.source.url), 'Topo du raid']);
   return {
@@ -54,13 +58,16 @@ function jour(j, k, o, depart, img) {
     diff: [], desc: descriptif(j, o),
     night: !der && j.nuit?.nom ? `n${k}` : undefined, nuitIso: d ? d.toLocaleDateString('sv-SE') : undefined, bera: bulletins(j.calc?.pays).map((_, i) => i), topo,
     mb: P.filter((p) => p.alt).map((p) => [esc(p.nom), p.lat, p.lon, p.alt]),
-    tracks: j.traces.map((pts, i) => ({ pts, c: '--a', dash: i || !fiable.ok ? 1 : undefined })), pins,
-    map: img, mapNote: img?.note, prof: j.calc?.prof || undefined, ter: j.calc?.ter || undefined,
-    origin: j.traces.length ? `<p>${j.origine?.url ? `<a href="${lien(j.origine.url)}" target="_blank" rel="noopener">${esc(j.origine.nom)}</a>. ${licence(j.origine)}` : `GPX : ${esc(j.origine?.nom || 'fichier ajouté')}.`}</p>${fiable.ok ? '' : `<p>${esc(fiable.motif)} : ni profil ni pentes.</p>`}${j.calc?.motif ? `<p>${esc(j.calc.motif)}.</p>` : ''}` : '<p>Aucune trace : ajoute un GPX pour avoir la carte précise, le profil et les pentes.</p>',
+    tracks: [...(R ? [{ pts: R.traces[0], c: '--b', dash: controleTrace(R.traces[0]).ok ? undefined : 1 }] : []), ...j.traces.map((pts, i) => ({ pts, c: '--a', dash: i || !fiable.ok ? 1 : undefined }))], pins,
+    map: img, mapNote: `${img?.note || ''}${R ? ' En vert : le repli.' : ''}` || undefined, prof: j.calc?.prof || undefined, ter: j.calc?.ter || undefined,
+    origin: (j.traces.length ? `<p>${origine(j)}</p>${fiable.ok ? '' : `<p>${esc(fiable.motif)} : ${j.calc ? 'pentes à vérifier sur la carte' : 'ni profil ni pentes'}.</p>`}${j.calc?.motif ? `<p>${esc(j.calc.motif)}.</p>` : ''}` : '<p>Aucune trace : ajoute un GPX pour avoir la carte précise, le profil et les pentes.</p>') + (R ? `<p>Repli : ${origine(R)}</p>` : ''),
   };
 }
 
 export const pointsDuJour = (j, der) => [...j.traces.flat(), ...j.passages.map((p) => [p.lat, p.lon]), ...(j.nuit?.lat && !der ? [[j.nuit.lat, j.nuit.lon]] : [])];
+
+// Cadre de la carte du jour : le repli y est dessiné aussi.
+export const pointsCarte = (j, der) => [...pointsDuJour(j, der), ...(j.variantes?.find((v) => v.repli && v.traces.length)?.traces[0] || [])];
 
 // `cartes[option][jour]` et `cartes[option].ensemble` : fonds déjà assemblés par lib/carte.js.
 export function versDossier(raid, cartes = []) {
