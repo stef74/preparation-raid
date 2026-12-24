@@ -52,7 +52,7 @@ async function preparer({ nuit, nuit_id: nuitId, passages_id: passagesId, itiner
 }
 
 const resume = ({ raid, places }) => ({
-  titre: raid.titre, depart: raid.depart || null, personnes: raid.groupe,
+  titre: raid.titre, depart: raid.depart || null, personnes: raid.groupe, option_validee: raid.valide, logistique: Object.fromEntries(Object.entries(raid.prep).filter(([, v]) => v).map(([k, v]) => [k, court(v, 1500)])),
   options: raid.options.map((o) => ({ option: o.id, nom: o.nom, resume: court(o.resume, 600), source: o.source.url || o.source.type,
     jours: o.jours.map((j, k) => ({ jour: k + 1, titre: j.titre, up: j.up ?? j.calc?.up ?? null, dn: j.dn ?? j.calc?.dn ?? null, km: j.km ?? j.calc?.km ?? null, max: j.max ?? j.calc?.max ?? null, cot: j.cot, nuit: j.nuit?.nom || null, position_nuit: j.nuit ? j.nuit.lat != null : undefined, passages: j.passages.map((p) => p.nom),
       texte: court(j.texte, 1500), trace: !j.traces.length ? 'aucune' : controleTrace(j.traces[0]).ok ? 'ok' : `non utilisable : ${controleTrace(j.traces[0]).motif}`, pente_max: j.calc?.ter?.max ?? null, ecrit_par_ia: j.ia.length ? j.ia : undefined })),

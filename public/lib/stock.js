@@ -20,6 +20,10 @@ const calc = (c) => (c && Array.isArray(c.prof) ? { up: num(c.up), dn: num(c.dn)
   prof: c.prof.filter(Array.isArray).map((p) => p.map(Number)),
   ter: c.ter && Array.isArray(c.ter.pas) ? { max: num(c.ter.max), p30: num(c.ter.p30), src: txt(c.ter.src, 400).replace(/[<>]/g, ''), pas: c.ter.pas.map((p) => ({ ...Object.fromEntries(['n', 'km0', 'km1', 'z0', 'z1', 'max', 'zone', 'long', 'lat', 'lon'].map((k) => [k, num(p[k])])), or: /^[NESW]{1,2}$/.test(p.or) ? p.or : 'N', niv: ['info', 'warn', 'hot'].includes(p.niv) ? p.niv : 'info' })) } : null } : null);
 
+// Logistique de l'option validée, écrite par la personne.
+export const PREP = ['rdv', 'trajet', 'repas', 'notes', 'liens'];
+const prep = (p) => Object.fromEntries(PREP.map((k) => [k, txt(p?.[k], 3000)]));
+
 export const jourVide = (titre = '') => ({ titre, texte: '', up: null, dn: null, km: null, max: null, cot: null, nuit: null, passages: [], topos: [], traces: [], origine: null, calc: null, ia: [] });
 
 const numero = (v) => (typeof v === 'string' && /^[a-z0-9]{3,20}$/.test(v) ? v : nouvelId());
@@ -29,11 +33,12 @@ const distincts = (L) => { const vus = new Set(); for (const o of L) { if (vus.h
 // Remet un raid importé dans la forme attendue : un fichier reçu d'un autre n'est jamais pris tel quel.
 export function verifier(r) {
   if (!r || !Array.isArray(r.options)) throw new Error('Ce fichier n\'est pas un raid exporté par l\'appli.');
-  return { id: numero(r.id), titre: txt(r.titre, 200), depart: /^\d{4}-\d\d-\d\d$/.test(r.depart) ? r.depart : '', groupe: num(r.groupe) >= 1 && num(r.groupe) <= 30 ? Math.round(r.groupe) : null,
+  const R = { id: numero(r.id), titre: txt(r.titre, 200), depart: /^\d{4}-\d\d-\d\d$/.test(r.depart) ? r.depart : '', groupe: num(r.groupe) >= 1 && num(r.groupe) <= 30 ? Math.round(r.groupe) : null,
     options: distincts(r.options.map((o) => ({ id: numero(o.id), nom: txt(o.nom, 300), resume: txt(o.resume), glacier: !!o.glacier, ia: marques(o.ia, ['nom', 'resume']),
       source: { type: ['camptocamp', 'gpx', 'manuel', 'ia'].includes(o.source?.type) ? o.source.type : 'manuel', url: txt(o.source?.url, 300), licence: lic(o.source?.licence) },
       jours: (Array.isArray(o.jours) ? o.jours : []).map((j) => ({ ...jourVide(txt(j.titre, 300)), texte: txt(j.texte), up: num(j.up), dn: num(j.dn), km: num(j.km), max: num(j.max), cot: txt(j.cot, 40) || null,
         nuit: j.nuit?.nom ? { ...point(j.nuit), url: txt(j.nuit.url, 300), garde: typeof j.nuit.garde === 'boolean' ? j.nuit.garde : null } : null,
         passages: (j.passages || []).map(point).filter((p) => p.lat != null && p.lon != null), topos: (j.topos || []).map((t) => ({ url: txt(t.url, 300), nom: txt(t.nom, 300) })),
         traces: (j.traces || []).map(trace).filter((t) => t.length > 1), origine: j.origine ? { url: txt(j.origine.url, 300), nom: txt(j.origine.nom, 300), licence: lic(j.origine.licence) } : null, calc: calc(j.calc), ia: marques(j.ia, IA_JOUR) })) }))) };
+  return { ...R, valide: R.options.some((o) => o.id === r.valide && o.jours.length) ? r.valide : null, prep: prep(r.prep) };
 }

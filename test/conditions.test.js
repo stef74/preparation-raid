@@ -86,7 +86,7 @@ test('conditions : du chargement au tableau, une source en panne ne bloque pas l
     assert.equal(X.opts.o2, undefined);
     assert.deepEqual([o.av.n, o.av.zone, o.bul.seuil], [3, 'Thabor &lt;b&gt;', 2000]);
     assert.deepEqual([o.met.j.length, o.met.j[0].raf, o.met.j[0].cm, o.met.j[0].iso, o.pre.j.length], [2, 62, 12, 3000, 3]);
-    assert.deepEqual([o.st.nom, o.st.cm, X.fiable, X.groupe.n], ['Nivôse Galibier', 77, 1, 6]);
+    assert.deepEqual([o.st.nom, o.st.cm, X.fiable, X.groupe], ['Nivôse Galibier', 77, 1, undefined]);
     completer(D, C);
     assert.equal(D.raids[0].days[1].iso, '2026-12-27');
     const page = D.raids[0].extra.map((x) => x.html).join('');

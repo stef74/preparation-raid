@@ -94,7 +94,7 @@ export function versChoix(raid, C) {
     };
   });
   const jours = Array.from({ length: ecart(C.depart, C.fin) + 1 }, (_, i) => plus(C.depart, i));
-  return { maj: C.maj, jours, fiable: jours.filter((d) => ecart(C.auj, d) <= FIABLE).length, groupe: raid.groupe ? { n: raid.groupe, dist: false } : null, opts,
+  return { maj: C.maj, jours, fiable: jours.filter((d) => ecart(C.auj, d) <= FIABLE).length, opts,
     carte: Object.keys(opts).length > 1 ? { img: 'alpes.jpg', z: 9, x0: 67690, y0: 46270, w: 1010, h: 1120, note: 'Fond IGN.' } : undefined,
     src: [['Open-Meteo', 'https://open-meteo.com'], ['Bulletins européens (EAWS)', 'https://avalanche.report'], ['SLF', 'https://www.slf.ch'], ['Météo-France', 'https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-quotidiennes']],
     note: 'Neige, vent et isotherme : médiane de plusieurs modèles, au point haut de chaque jour. Points et modèles : page Météo de chaque option. Hypothèse haute : un modèle sur quatre prévoit plus.' };

@@ -1,7 +1,7 @@
 /* Copie du gabarit, avec des retouches pour l'appli (liste dans le README). */
 /* Moteur partagé des dossiers de sortie CAF Annecy. Données : window.DOS (voir data.js). Ne pas modifier par dossier. */
 (()=>{
-const D=window.DOS,R=D.raids,multi=R.length>1,$=s=>document.querySelector(s),main=$('#main');
+const D=window.DOS,R=D.raids,multi=R.length>1,CH=multi&&R.find(r=>r.id===D.choisi)/* option retenue : l'accueil devient le sien, les autres sont repliées */,$=s=>document.querySelector(s),main=$('#main');
 D.mat=D.mat||[];D.coll=D.coll||[];R.forEach(r=>{r.heb=r.heb||{};r.tr=r.tr||{};r.bud=r.bud||{km:0,toll:0};r.bul=r.bul||[];r.days=r.days||[];r.days.forEach(d=>{d.diff=d.diff||[]})});
 const nf=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
 const A=(u,t)=>`<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
@@ -20,9 +20,12 @@ const RIDGE='<svg class="ridge" viewBox="0 0 1200 150" preserveAspectRatio="none
 const TZ=D.tz||'Europe%2FParis';
 const MBU=m=>`https://www.meteoblue.com/fr/meteo/semaine/${m[1].toFixed(3)}N${m[2].toFixed(3)}E${m[3]}_${TZ}`;
 const LT=[['heb','Hébergements'],['trans','Transport'],['meteo','Météo & avalanches'],['mat','Matériel & vivres'],['bud','Budget']];
+/* onglets de la rubrique Logistique ; « L'essentiel » seulement si raids[].infos est rempli */
+const LTR=r=>LT.filter(x=>x[0]!=='trans'||Object.values(r.tr||{}).some(v=>v&&(!Array.isArray(v)||v.length)));/* pas de page Transport vide */
+const lt=r=>[...((r.infos||[]).length?[['logi','L\'essentiel']]:[]),...LTR(r)];
 const LS={heb:'Nuit par nuit, contacts, ce qu\'il reste à faire',trans:'Accès, retour, points d\'attention',meteo:'Meteoblue aux passages clés, bulletins',mat:'Secours, liste à cocher, collectif, repas',bud:'Calculateur, frais communs, demi-pensions'};
 const href=(r,pg)=>'#'+[multi?r.id:'',pg==='home'?'':pg].filter(Boolean).join('/');
-const parse=()=>{const p=(location.hash.slice(1)||'').split('/');if(!multi)p.unshift(R[0].id);const r=R.find(x=>x.id===p[0]);return{r,pg:r?(p[1]||'home'):'top'}};
+const parse=()=>{const p=(location.hash.slice(1)||'').split('/');if(!multi)p.unshift(R[0].id);const r=R.find(x=>x.id===p[0])||(p[0]!=='toutes'&&CH)||undefined;return{r,pg:r?(p[1]||'home'):'top'}};
 const col=c=>c&&c.startsWith('--')?`var(${c})`:c||'var(--a)';
 const MC={'--a':'#0033e6','--b':'#00745e','--c':'#8a12b3','--d':'#c24d00'},mc=c=>MC[c||'--a']||c;
 /* ---------- cartes ---------- */
@@ -72,15 +75,16 @@ const part=(r,id)=>(r.parts||[]).find(p=>p.id===id);
 const dayCards=r=>{let last='',h='';for(const d of r.days){const p=part(r,d.part);if(p&&d.part!==last){last=d.part;h+=`</div><div class="part" style="--pc:${col(p.c)}"><h3>${p.t}</h3><span>${p.dates} · ${p.s}</span><p>${p.p}</p></div><div class="days" style="margin-top:10px">`}
  h+=`<a ${p?'class="p"':''} href="${href(r,d.id)}" style="--pc:${col(p?.c)}"><span class="dn">${d.n}</span><b>${d.t}</b><span>${d.date}${d.up!=null?`, ≈ ${nf(d.up)} m D+${d.cot?`, ${d.cot}`:''}`:''}</span></a>`}
  return`<div class="days">${h}</div>`.replace('<div class="days"></div>','')};
-const links=r=>`<section><h2>Préparer la sortie</h2><div class="links">${LT.map(([k,l])=>`<a href="${href(r,k)}"><b>${l}</b><span>${LS[k]}</span></a>`).join('')}</div></section>`;
+const links=r=>`<section><h2>Préparer la sortie</h2><div class="links">${LTR(r).map(([k,l])=>`<a href="${href(r,k)}"><b>${l}</b><span>${LS[k]}</span></a>`).join('')}</div></section>`;
 const varCards=r=>`<div class="opts">${r.vars.map(v=>`<a class="opt" data-c="${v.c}" href="${href(r,'v-'+v.k)}" style="--oc:${col(v.c)}"><span class="l">${v.k.toUpperCase()}</span><b>${v.t}</b><span class="m">${v.m}</span><p>${v.p}</p></a>`).join('')}</div>`;
 const cmpTable=c=>`<div class="scroll"><table class="stack"><thead><tr>${c.h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${c.rows.map(r=>`<tr>${r.map((x,i)=>`<td${i&&i<3?' class="n"':''}>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 const notes=n=>(n||[]).map(([c,t])=>`<div class="note ${c||''} ${hum("notes")?"":"ia"}">${iam("notes")}${t}</div>`).join('');
-const home=r=>{const o=r.ov,back=multi?`<p class="bc"><a href="#" style="color:var(--on-sky2)">← Toutes les options</a></p>`:'',mf=o?mapFig(o,o.cap||'')+legend(o.legend)+`<p class="small">Tracés et positions approchés, ils ne remplacent pas une carte IGN au 1:25 000.</p>`:'';
+const home=r=>{const o=r.ov,back=multi&&r!==CH?`<p class="bc"><a href="#" style="color:var(--on-sky2)">← ${CH?`Option retenue : ${CH.tab||CH.t}`:'Toutes les options'}</a></p>`:'',ch=r===CH,mf=o?mapFig(o,o.cap||'')+legend(o.legend)+`<p class="small">Tracés et positions approchés, ils ne remplacent pas une carte IGN au 1:25 000.</p>`:'';
  const top=r.vars
   ? `<section><h2>Les options</h2><div class="ovgrid">${varCards(r)}<div>${mf}</div></div></section><section><h2>Comparatif</h2>${cmpTable(r.cmp)}${notes(r.notes)}</section>${r.days.some(d=>d.sec)?`<section>${secGlobal(r)}</section>`:''}`
   : `<section class="grid2"><div>${mf}</div><div>${dayCards(r)}${secGlobal(r)}</div></section>${notes(r.notes)}`;
- return hero(r,back)+IAL()+(!multi&&window.CHOIX&&window.ChoixFinal?window.ChoixFinal(D,href):'')+top+(r.extra||[]).filter(x=>x.at==='home').map(x=>`<section><h2>${x.h}</h2>${x.html}</section>`).join('')+links(r)};
+ return hero(r,back)+((r.infos||[]).length?`<a class="logi-b" href="${href(r,'logi')}"><b>Logistique</b><span>${r.infos.map(x=>x[0]).join(', ')}</span></a>`:'')+IAL()+((ch||!multi&&window.CHOIX)&&window.ChoixFinal?window.ChoixFinal(D,href,r.id):'')+top+(r.extra||[]).filter(x=>x.at==='home').map(x=>`<section><h2>${x.h}</h2>${x.html}</section>`).join('')+links(r)+(ch?autres():'')};
+const autres=()=>`<details class="autres"><summary>Autres options étudiées</summary><div class="opts">${R.filter(x=>x!==CH).map(optCard).join('')}</div><p><a href="#toutes">Comparer toutes les options</a></p></details>`;
 const SR={tel:0,tel_limite:1,radio:2,balise:3,hors_zone:4},SL={tel:'Téléphone',tel_limite:'Téléphone limité',radio:'Radio',balise:'Balise',hors_zone:'Balise'};
 const worst=r=>{let w=null;(r.days||[]).forEach(d=>{if(d.sec&&(!w||SR[d.sec.code]>SR[w]))w=d.sec.code});return w};
 const optFacts=r=>{const ds=(r.days||[]).filter(d=>!d.html),up=ds.every(d=>d.up!=null)?ds.reduce((a,d)=>a+(+d.up||0),0):0,w=worst(r);return`<span class="facts">${ds.length?`<span>${ds.length} j</span>`:''}${up?`<span>${up.toLocaleString('fr-FR')} m D+</span>`:''}${(r.pays||[]).length?`<span>${r.pays.join(' · ')}</span>`:''}${w?`<span><i class="pastille ${({tel:'ok',tel_limite:'warn',radio:'blue',balise:'hot',hors_zone:'hot'})[w]}"></i>${SL[w]}</span>`:''}</span>`};
@@ -132,13 +136,13 @@ const tabTrans=r=>{const t=r.tr;return(t.map?mapFig(t.map,'Accès'):'')+`<div cl
 const tabMeteo=r=>`${r.days.some(d=>d.iso&&(!D.sansIA||anaOpen(d)))?`<section><h2>Analyse jour par jour</h2><p class="small">Publiée 48 h avant chaque jour, à partir des bulletins et des modèles du moment.</p><div class="scroll"><table class="stack"><thead><tr><th>Jour</th>${ANA.map(a=>`<th>${a[1]}</th>`).join('')}</tr></thead><tbody>${r.days.filter(d=>d.iso&&!d.html).map(d=>`<tr><td>${d.n}</td>${ANA.map(([k])=>`<td>${anaTxt(d,k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`:''}<section><h2>Meteoblue aux passages clés ${og('src')}</h2><div class="scroll"><table class="stack"><thead><tr><th>Jour</th><th>Passage</th><th>Lien</th></tr></thead><tbody>${r.days.filter(d=>!d.html).flatMap(d=>(d.mb||[]).map(m=>`<tr><td>${d.n}</td><td>${m[0]}, ${m[3]} m</td><td>${A(MBU(m),'Meteoblue')}</td></tr>`)).join('')}</tbody></table></div></section>
  ${D.sansIA&&(r.extra||[]).some(x=>x.at==='meteo')?'':`<section><h2>Avalanches ${og('src')}</h2>${lg(r,'meteo').l?`<p>${lg(r,'meteo').l}</p>`:''}<div class="scroll"><table class="stack"><thead><tr><th>Jour</th><th>Bulletins</th><th>Pente à surveiller ${iam("aval")}</th><th>Créneau</th></tr></thead><tbody>${r.days.filter(d=>!d.html).map(d=>`<tr><td>${d.n}</td><td>${bulL(r,d)}</td><td>${ia('aval',d.aval,'span')}</td><td>${anaOpen(d)?d.crn||'':''}</td></tr>`).join('')}</tbody></table></div>${lg(r,'meteo').n?`<p class="note">${lg(r,'meteo').n}</p>`:''}</section>`}`;
 const grp=()=>{const g=D.groups||[];return g.length?lsg(D.id+'-g',g[0].k):''};
-const matKey=(g)=>`${D.id}-mat-${g}`;
-const matList=(g,r)=>D.mat.map((c,ci)=>[c[0],c[1].map((it,ii)=>({it,id:ci+'-'+ii})).filter(x=>(!g||!x.it[3]||x.it[3].includes(g))&&(x.it[2]!=='g'||r.glacier))]).filter(c=>c[1].length);
+const matKey=(g,r=cur())=>`${D.id}-mat-${r.mat?r.id+'-':''}${g}`;/* raids[].mat et raids[].coll remplacent les listes communes */
+const matList=(g,r)=>(r.mat||D.mat).map((c,ci)=>[c[0],c[1].map((it,ii)=>({it,id:ci+'-'+ii})).filter(x=>(!g||!x.it[3]||x.it[3].includes(g))&&(x.it[2]!=='g'||r.glacier))]).filter(c=>c[1].length);
 const tabMat=r=>{const g=grp(),st=lsg(matKey(g),{}),L=matList(g,r);
  const gl=D.groups?`<div class="tgl">${D.groups.map(x=>`<button data-g="${x.k}" class="${x.k===g?'on':''}">${x.l}</button>`).join('')}</div>`:'';
  return secGlobal(r)+`<div class="grid2"><div class="card"><h2>Matériel individuel</h2>${gl}<div class="chk">${L.map(([c,its])=>`<h3>${c}</h3>${its.map(({it,id})=>`<label><input type="checkbox" data-id="${id}" ${st[id]?'checked':''}><span>${it[0]}${it[1]?` <span class="small">${it[1]}</span>`:''}${it[2]==='k'?' <span class="flag">clé</span>':''}</span></label>`).join('')}`).join('')}</div>
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button id="copy">Copier pour WhatsApp</button><button class="s" id="reset">Tout décocher</button></div><p id="copied" class="small" hidden></p></div>
- <div><div class="card"><h2>Matériel collectif</h2><div class="scroll"><table class="stack"><thead><tr><th>Quoi</th><th>Qté</th><th>Qui</th><th>Pourquoi</th></tr></thead><tbody>${D.coll.filter(c=>c[4]!=='g'||r.glacier).map(c=>`<tr><td><b>${c[0]}</b>${c[4]==='k'?' <span class="flag">clé</span>':''}</td><td class="n">${c[1]}</td><td class="who">${c[2]}</td><td>${c[3]==='CARTES'?(r.maps||''):c[3]}</td></tr>`).join('')}</tbody></table></div></div>
+ <div><div class="card"><h2>Matériel collectif</h2><div class="scroll"><table class="stack"><thead><tr><th>Quoi</th><th>Qté</th><th>Qui</th><th>Pourquoi</th></tr></thead><tbody>${(r.coll||D.coll).filter(c=>c[4]!=='g'||r.glacier).map(c=>`<tr><td><b>${c[0]}</b>${c[4]==='k'?' <span class="flag">clé</span>':''}</td><td class="n">${c[1]}</td><td class="who">${c[2]}</td><td>${c[3]==='CARTES'?(r.maps||''):c[3]}</td></tr>`).join('')}</tbody></table></div></div>
  ${r.food?`<div class="card" style="margin-top:14px"><h2>Repas</h2><div class="scroll"><table class="stack"><thead><tr><th>Jour</th><th>Petit-déj</th><th>Midi</th><th>Soir</th></tr></thead><tbody>${r.days.filter(d=>r.food[d.id]).map(d=>{const f=r.food[d.id];return`<tr><td>${d.n}</td><td>${f[0]||'—'}</td><td>${f[1]}</td><td>${f[2]}</td></tr>`}).join('')}</tbody></table></div></div>`:''}</div></div>`};
 const price=(h)=>h.cur==='CHF'?h.price*(D.chf||1.07):h.price;
 /* le calculateur part de l'effectif retenu ; un nombre changé à la main tient jusqu'au prochain changement d'effectif */
@@ -151,17 +155,18 @@ const tabBud=r=>{const b=r.bud,s=lsg(D.id+'-'+r.id+'-b2',{}),gr=Groupe.retenus(D
  <p class="small">Minibus à 0,45 €/km, péages, tunnel, transferts. Refuges compris. Les participants prennent en charge l'encadrant (transport et refuges), un co-encadrant paie une demi-part. Un encadrant pour un seul participant : nuits prises en charge à moitié. ${b.note||''} Vivres et gaz non comptés.</p></div>
  <div class="card"><p style="margin:0;color:var(--muted)">Total par participant, transport et refuges</p><div class="big" id="bout">—</div><p id="bdet" style="font-size:14.5px"></p></div></div>
  ${rows.length?`<h2 style="margin-top:18px">Refuges, prix par personne (compris dans le total) ${og('src')}</h2><div class="scroll"><table class="stack"><thead><tr><th>Nuit</th><th>Lieu</th><th>Par personne</th></tr></thead><tbody>${rows.map(d=>{const h=r.heb[d.night];return`<tr><td>${d.n}</td><td>${h.n}</td><td class="n">${h.est?'≈ ':''}${Math.round(price(h))} €${h.cur==='CHF'?` <span class="small">(CHF ${h.price})</span>`:''}</td></tr>`}).join('')}<tr class="grp"><td colspan="2">Total</td><td class="n">≈ ${Math.round(rows.reduce((a,d)=>a+price(r.heb[d.night]),0))} €</td></tr></tbody></table></div>`:''}`};
-const logiPage=(r,k)=>{const f={heb:tabHeb,trans:tabTrans,meteo:tabMeteo,mat:tabMat,bud:tabBud}[k],l=LT.find(x=>x[0]===k)[1],o=lg(r,k);
+const tabInfos=r=>`<div class="infos">${r.infos.map(([t,h,l])=>`<div class="card"><h2>${t}</h2><div>${h||''}</div>${(l||[]).length?`<p class="inf-l">${l.map(([x,u])=>A(u,x)).join('')}</p>`:''}</div>`).join('')}</div>`;
+const logiPage=(r,k)=>{const f={logi:tabInfos,heb:tabHeb,trans:tabTrans,meteo:tabMeteo,mat:tabMat,bud:tabBud}[k],l=k==='logi'?'Logistique':LT.find(x=>x[0]===k)[1],o=lg(r,k);
  return`<section style="display:grid;gap:14px">${multi?`<p class="bc"><a href="${href(r,'home')}">${r.tab||r.t}</a></p>`:''}<h1 style="margin:0">${l}</h1>${o.l&&k!=='meteo'?`<p class="lede ${hum('lg')?'':'ia'}">${o.l}${iam('lg')}</p>`:''}${(e=>D.sansIA&&k==='meteo'?e+f(r):f(r)+e)((r.extra||[]).filter(x=>x.at===k).map(x=>`<section><h2>${x.h}</h2>${x.html}</section>`).join(''))}</section>`};
 /* ---------- route ---------- */
 const tabsRow=(L,cur,r)=>`<div class="tabs">${L.map(([id,l])=>`<a href="${href(r,id)}" class="${id===cur?'on':''}">${l}</a>`).join('')}</div>`;
 const route=()=>{const{r,pg}=parse();let h='',nav='';
- if(!r){h=homeMulti();nav=''}else{
-  const isDay=r.days.some(d=>d.id===pg),isV=pg.startsWith('v-'),isL=LT.some(x=>x[0]===pg);
+ if(!r){h=homeMulti();nav=CH?`<a href="#">← Option retenue : ${CH.tab||CH.t}</a>`:''}else{
+  const isDay=r.days.some(d=>d.id===pg),isV=pg.startsWith('v-'),isL=lt(r).some(x=>x[0]===pg);
   const sec=pg==='home'?'home':isDay?'days':isV?'vars':'logi';
-  const S=[['home','Accueil',pg==='home'],['days','Jours',r.days[0]&&r.days[0].id],...(r.vars?[['vars','Options','v-'+r.vars[0].k]]:[]),['logi','Logistique','heb']];
-  nav=(multi?`<a href="#" class="">Toutes les options</a>${R.map(x=>`<a href="${href(x,'home')}" class="${x===r?'on':''}">${x.tab||x.t}</a>`).join('')}<span class="sp"></span>`:'')+S.map(([k,l,t])=>`<a href="${k==='home'?href(r,'home'):href(r,t)}" class="${sec===k?'on':''}">${l}</a>`).join('');
-  const sub=sec==='days'?tabsRow(r.days.map(d=>[d.id,d.n]),pg,r):sec==='vars'?tabsRow(r.vars.map(v=>['v-'+v.k,'Option '+v.k.toUpperCase()]),pg,r):sec==='logi'?tabsRow(LT,pg,r):'';
+  const inf=(r.infos||[]).length,lo=['logi','Logistique',inf?'logi':'heb'],S=[['home','Accueil',pg==='home'],...(inf?[lo]:[]),['days','Jours',r.days[0]&&r.days[0].id],...(r.vars?[['vars','Options','v-'+r.vars[0].k]]:[]),...(inf?[]:[lo])];
+  nav=(CH?r===CH?'':`<a href="#">← ${CH.tab||CH.t}</a><span class="sp"></span>`:multi?`<a href="#" class="">Toutes les options</a>${R.map(x=>`<a href="${href(x,'home')}" class="${x===r?'on':''}">${x.tab||x.t}</a>`).join('')}<span class="sp"></span>`:'')+S.map(([k,l,t])=>`<a href="${k==='home'?href(r,'home'):href(r,t)}" class="${sec===k?'on':''}">${l}</a>`).join('');
+  const sub=sec==='days'?tabsRow(r.days.map(d=>[d.id,d.n]),pg,r):sec==='vars'?tabsRow(r.vars.map(v=>['v-'+v.k,'Option '+v.k.toUpperCase()]),pg,r):sec==='logi'?tabsRow(lt(r),pg,r):'';
   const i=r.days.findIndex(d=>d.id===pg);
   h=(pg==='home'?home(r):isDay?dayPage(r,i):isV?varPage(r,r.vars.findIndex(v=>'v-'+v.k===pg)):isL?logiPage(r,pg):home(r));
   if(pg!=='home')h=sub+h}
