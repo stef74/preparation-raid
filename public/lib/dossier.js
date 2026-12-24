@@ -60,7 +60,7 @@ function jour(j, k, o, depart, img) {
     mb: P.filter((p) => p.alt).map((p) => [esc(p.nom), p.lat, p.lon, p.alt]),
     tracks: [...(R ? [{ pts: R.traces[0], c: '--b', dash: controleTrace(R.traces[0]).ok ? undefined : 1 }] : []), ...j.traces.map((pts, i) => ({ pts, c: '--a', dash: i || !fiable.ok ? 1 : undefined }))], pins,
     map: img, mapNote: `${img?.note || ''}${R ? ' En vert : le repli.' : ''}` || undefined, prof: j.calc?.prof || undefined, ter: j.calc?.ter || undefined,
-    origin: (j.traces.length ? `<p>${origine(j)}</p>${fiable.ok ? '' : `<p>${esc(fiable.motif)} : ni profil ni pentes.</p>`}${j.calc?.motif ? `<p>${esc(j.calc.motif)}.</p>` : ''}` : '<p>Aucune trace : ajoute un GPX pour avoir la carte précise, le profil et les pentes.</p>') + (R ? `<p>Repli : ${origine(R)}</p>` : ''),
+    origin: (j.traces.length ? `<p>${origine(j)}</p>${fiable.ok ? '' : `<p>${esc(fiable.motif)} : ${j.calc ? 'pentes à vérifier sur la carte' : 'ni profil ni pentes'}.</p>`}${j.calc?.motif ? `<p>${esc(j.calc.motif)}.</p>` : ''}` : '<p>Aucune trace : ajoute un GPX pour avoir la carte précise, le profil et les pentes.</p>') + (R ? `<p>Repli : ${origine(R)}</p>` : ''),
   };
 }
 

@@ -10,6 +10,10 @@ const OF = { SW: 'SO', W: 'O', NW: 'NO' }, lire = (L) => L.map((o) => OF[o] || o
 export const adresseC2c = (id) => `https://www.camptocamp.org/routes/${id}`;
 export const fiable = (x) => x.traces.length > 0 && controleTrace(x.traces[0]).ok;
 
+// Trace à emporter : précise, ou approchée et annoncée comme telle.
+export const approchee = (x) => x.traces.length > 0 && !!controleTrace(x.traces[0]).approche;
+export const emportable = (x) => fiable(x) || approchee(x);
+
 export function depuisTopo(t) {
   const url = adresseC2c(t.id);
   return { id: nouvelId(), repli: false, titre: t.titre || 'Itinéraire', texte: '', up: t.up, dn: t.dn, km: null, max: t.altMax, cot: t.cot, passages: [], topos: [{ url, nom: t.titre || 'Itinéraire' }], or: t.or || [],
@@ -57,7 +61,7 @@ export function tableau(j, k, { b, dl = false } = {}) {
   const L = parcoursDuJour(j).map(({ x, role, id }) => {
     const u = x.origine?.url || x.topos[0]?.url, nom = esc(x.titre || `J${k + 1}`), pente = x.calc?.ter?.max;
     return [`<b>${role}</b>${x.ia.includes('choix') ? ' <span class="ia-m" title="Proposé par une IA, à vérifier">✦ IA</span>' : ''}<br>${/^https?:\/\//.test(u || '') ? `<a href="${esc(u)}" target="_blank" rel="noopener">${nom}</a>` : nom}`, m(valeur(x, 'up')), m(valeur(x, 'max')), esc(x.cot || '–'), lire(orientations(x)) || '–', pente == null ? '–' : `${pente}°`,
-      ...(b ? [face(x, b)] : []), ...(dl ? [fiable(x) ? `<button type="button" class="dl" data-dl="gpx-${k}${id ? `-${id}` : ''}">GPX</button>` : 'pas de trace précise'] : [])];
+      ...(b ? [face(x, b)] : []), ...(dl ? [emportable(x) ? `<button type="button" class="dl" data-dl="gpx-${k}${id ? `-${id}` : ''}">GPX${approchee(x) ? ' approché' : ''}</button>` : 'pas de trace précise'] : [])];
   });
   const H = ['Parcours', 'D+', 'Point haut', 'Cotation', 'Orientation', 'Pente max', ...(b ? ['Bulletin'] : []), ...(dl ? ['Trace'] : [])];
   return `<div class="scroll"><table class="stack"><thead><tr>${H.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${L.map((l) => `<tr>${l.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>

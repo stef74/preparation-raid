@@ -3,7 +3,7 @@
 import { dateJour, esc, totaux, valeur } from './dossier.js';
 import { aDecider, fini, proche } from './calendrier.js';
 import { ligneBulletin } from './conditions.js';
-import { fiable, tableau } from './variantes.js';
+import { approchee, emportable, fiable, tableau } from './variantes.js';
 
 const nf = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
 const jourFr = (d) => d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -37,30 +37,30 @@ export function aFaire(raid, o, places = []) {
 }
 
 const xml = (s) => esc(s).replace(/&#39;/g, '&apos;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
-// Un tracé par jour, plus les refuges et passages. Une trace trop grossière est laissée de côté : on ne doit pas la suivre.
+// Un tracé par jour, plus les refuges et passages. Une trace approchée est annoncée ; trop grossière ou générée, elle est laissée de côté.
 // `variante` : numéro d'une variante du premier jour demandé, à la place du parcours prévu.
 export function versGpx(raid, o, jours = o.jours.map((_, k) => k), variante = null) {
   const J = jours.map((k) => { const v = variante && o.jours[k].variantes.find((x) => x.id === variante); return [k, v ? { ...v, nuit: o.jours[k].nuit } : o.jours[k]]; }), pts = new Map(), n = o.jours.length;
   J.forEach(([k, j]) => [...j.passages, ...(j.nuit?.lat != null && k < n - 1 ? [j.nuit] : [])].forEach((p) => pts.set(`${p.lat},${p.lon}`, p)));
-  const T = J.filter(([, j]) => fiable(j)); if (!T.length) return null;
+  const T = J.filter(([, j]) => emportable(j)); if (!T.length) return null;
   return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Préparation de raid" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${xml(o.nom)}</name></metadata>
 ${[...pts.values()].map((p) => `<wpt lat="${p.lat}" lon="${p.lon}">${p.alt != null ? `<ele>${p.alt}</ele>` : ''}<name>${xml(p.nom)}</name></wpt>`).join('\n')}
-${T.map(([k, j]) => `<trk><name>${xml(`J${k + 1} ${j.titre}`)}</name>${j.origine?.nom ? `<src>${xml([j.origine.nom, j.origine.url, j.origine.licence?.id].filter(Boolean).join(', '))}</src>` : ''}${j.traces.map((t) => `<trkseg>${t.map((p) => `<trkpt lat="${p[0]}" lon="${p[1]}"/>`).join('')}</trkseg>`).join('')}</trk>`).join('\n')}</gpx>\n`;
+${T.map(([k, j]) => `<trk><name>${xml(`J${k + 1} ${j.titre}${approchee(j) ? ' (tracé approché)' : ''}`)}</name>${approchee(j) ? `<desc>${xml(`Tracé approché, à adapter sur le terrain et à la carte. ${j.texte}`.trim())}</desc>` : ''}${j.origine?.nom ? `<src>${xml([j.origine.nom, j.origine.url, j.origine.licence?.id].filter(Boolean).join(', '))}</src>` : ''}${j.traces.map((t) => `<trkseg>${t.map((p) => `<trkpt lat="${p[0]}" lon="${p[1]}"/>`).join('')}</trkseg>`).join('')}</trk>`).join('\n')}</gpx>\n`;
 }
 
 const bouton = (d, t) => `<button type="button" class="dl" data-dl="${d}">${t}</button>`;
 // Un fichier par jour, un par variante, le carnet, la fiche, et le tout en une archive.
-const telechargements = (o, carnet) => `<div class="dls"><button type="button" class="dl plein" data-dl="pack">Tout télécharger (ZIP)</button><a class="dl" href="${esc(carnet)}">Carnet de topos</a>${bouton('fiche', 'Fiche à imprimer')}${o.jours.flatMap((j, k) => [[j, `gpx-${k}`, ''], ...j.variantes.map((v) => [v, `gpx-${k}-${v.id}`, v.repli ? ' repli' : ' variante'])].flatMap(([x, d, s]) => (fiable(x) ? [`<button type="button" class="dl" data-dl="${d}" title="${esc(x.titre)}">GPX J${k + 1}${s}</button>`] : []))).join('')}</div>`;
+const telechargements = (o, carnet) => `<div class="dls"><button type="button" class="dl plein" data-dl="pack">Tout télécharger (ZIP)</button><a class="dl" href="${esc(carnet)}">Carnet de topos</a>${bouton('fiche', 'Fiche à imprimer')}${o.jours.flatMap((j, k) => [[j, `gpx-${k}`, ''], ...j.variantes.map((v) => [v, `gpx-${k}-${v.id}`, v.repli ? ' repli' : ' variante'])].flatMap(([x, d, s]) => (emportable(x) ? [`<button type="button" class="dl" data-dl="${d}" title="${esc(x.titre)}">GPX J${k + 1}${s}${approchee(x) ? ' approché' : ''}</button>`] : []))).join('')}</div>`;
 
 // Cartes de l'onglet Logistique, au format raids[].infos du moteur.
 export function infos(raid, o, { places = [], vers = (x) => `#${x}`, editer = null, carnet = 'carnet' } = {}) {
-  const P = raid.prep, n = o.jours.length, sans = o.jours.flatMap((j, k) => (fiable(j) ? [] : [`J${k + 1}`]));
+  const P = raid.prep, n = o.jours.length, quels = (f) => o.jours.flatMap((j, k) => (f(j) ? [`J${k + 1}`] : [])), sans = quels((j) => !emportable(j)), flou = quels(approchee);
   const pays = [...new Set(o.jours.map((j) => j.calc?.pays).filter((p) => APPLIS[p]))], A = aFaire(raid, o, places), ici = (x, t) => `<p><a href="${vers(x)}">${t}</a></p>`;
   const topos = [...new Map([...(o.source.url ? [[o.source.url, 'Topo du raid']] : []), ...o.jours.flatMap((j) => [j, ...j.variantes].flatMap((x) => x.topos).map((t) => [t.url, t.nom || 'Topo']))].filter(([u]) => /^https?:\/\//.test(u))).entries()];
   const L = [];
   L.push(['À faire avant de partir', `${A.length ? puces(A) : '<p>Rien ne manque dans l\'appli.</p>'}${editer ? `<p><a href="${esc(editer)}">Compléter la logistique</a></p>` : ''}`]);
   L.push(['Rendez-vous', `<p><b>${raid.depart ? `${n > 1 ? `Du ${quand(raid, 0)} au ${quand(raid, n - 1)}` : quand(raid, 0)}` : 'Dates à fixer'}</b>${raid.groupe ? `, ${raid.groupe} personne${raid.groupe > 1 ? 's' : ''}` : ''}</p>${P.rdv.trim() ? lignes(P.rdv) : ''}${P.trajet.trim() ? `<p><b>Trajet et parking</b></p>${lignes(P.trajet)}` : ''}`]);
-  L.push(['À télécharger avant de partir', `${telechargements(o, carnet)}${sans.length ? `<p class="small">Pas de trace assez précise : ${sans.join(', ')}.</p>` : ''}${pays.length ? `<p>Carte hors ligne, à charger chez toi :</p>${puces(pays.map((p) => `${APPLIS[p][0]} : <a href="${APPLIS[p][1]}" target="_blank" rel="noopener">iPhone</a>, <a href="${APPLIS[p][2]}" target="_blank" rel="noopener">Android</a>`))}` : ''}${topos.length ? `<p>Topos :</p>${puces(topos.map(([u, t]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`))}` : ''}`]);
+  L.push(['À télécharger avant de partir', `${telechargements(o, carnet)}${sans.length ? `<p class="small">Pas de trace assez précise : ${sans.join(', ')}.</p>` : ''}${flou.length ? `<p class="small">Tracé approché, à adapter sur le terrain : ${flou.join(', ')}.</p>` : ''}${pays.length ? `<p>Carte hors ligne, à charger chez toi :</p>${puces(pays.map((p) => `${APPLIS[p][0]} : <a href="${APPLIS[p][1]}" target="_blank" rel="noopener">iPhone</a>, <a href="${APPLIS[p][2]}" target="_blank" rel="noopener">Android</a>`))}` : ''}${topos.length ? `<p>Topos :</p>${puces(topos.map(([u, t]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`))}` : ''}`]);
   if (n > 1) L.push(['Nuits', `${puces(o.jours.slice(0, -1).map((j, k) => `<b>${quand(raid, k)} :</b> ${j.nuit?.nom ? `${esc(j.nuit.nom)}${j.nuit.garde == null ? '' : j.nuit.garde ? ', gardé' : ', non gardé'}${places[k] ? `, ${ETAT[places[k].fc]}` : ''}` : 'à trouver'}`))}${ici('heb', 'Contacts et places')}`]);
   L.push(['Repas et matériel', `${P.repas.trim() ? lignes(P.repas) : ''}${P.materiel.trim() ? `<p><b>Matériel particulier</b></p>${lignes(P.materiel)}` : ''}${ici('mat', 'Liste à cocher')}`]);
   if (P.paiement.trim()) L.push(['Paiement', lignes(P.paiement)]);

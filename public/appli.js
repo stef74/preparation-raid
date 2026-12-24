@@ -25,7 +25,7 @@ const chiffre = (l, j, k, u) => { const c = j.calc?.[k]; return `<label class="c
 const etatTrace = (j) => {
   if (!j.traces.length) return 'Aucune trace.';
   const c = controleTrace(j.traces[0]);
-  if (!c.ok) return `Trace non utilisée pour le calcul : ${c.motif}.`;
+  if (!c.ok) return `${j.calc?.ter ? `Pente la plus forte sous la trace : ${j.calc.ter.max}°, à vérifier : ` : 'Trace non utilisée pour le calcul : '}${c.motif}.`;
   return j.calc ? (j.calc.ter ? `Pente la plus forte sous la trace : ${j.calc.ter.max}°.` : `Profil calculé${j.calc.motif ? `, ${j.calc.motif}` : ''}.`) : 'Trace prête, profil à calculer.';
 };
 // Variantes d'un jour : liste, courses camptocamp proches à cocher, lien ou GPX.

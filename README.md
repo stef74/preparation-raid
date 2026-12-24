@@ -48,7 +48,7 @@ Même méthode que `outils/pentes_jour.py`. Aucune pente n'est donnée si la tra
 
 - `preparation.js` construit tout à partir du raid et des textes de l'encadrant ; rien n'est rédigé par une IA.
 - « À faire » : date, rendez-vous, nuits sans refuge ou sans place confirmée, traces trop grossières, textes « ✦ IA » à vérifier.
-- GPX : un tracé par jour, avec refuges, passages et source. Une trace trop grossière n'y est pas, car on ne doit pas la suivre.
+- GPX : un tracé par jour, avec refuges, passages et source. Un tracé approché (quelques longues lignes droites ou points espacés) y est annoncé comme tel. Une trace trop grossière ou générée sur une grille n'y est pas.
 - Fiche : passe par l'impression du navigateur, qui sait enregistrer en PDF. Ni météo ni bulletin dessus, ils changent.
 - Cartes hors ligne : applis officielles de France et de Suisse, selon les pays traversés. Pas d'équivalent retenu pour l'Italie.
 
