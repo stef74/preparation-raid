@@ -1,7 +1,9 @@
-import { lireRaids, verifier } from './lib/stock.js';
-import { ouvrir } from './lib/partage.js';
+import { ecrireRaids, lireRaids, verifier } from './lib/stock.js';
+import { ouvrir, renvoyer } from './lib/partage.js';
+import { empreintes } from './lib/fusion.js';
+import { installerPreparation } from './lib/preparation.js';
 import { installerPlaces } from './lib/places.js';
-import { versDossier, pointsDuJour } from './lib/dossier.js';
+import { lettre, versDossier, pointsDuJour } from './lib/dossier.js';
 import { composer } from './lib/carte.js';
 import { chargerConditions, completer, message, periode, versChoix } from './lib/conditions.js';
 
@@ -10,7 +12,7 @@ const annoncer = (t) => { annonce.textContent = t; };
 const redessiner = () => { const y = scrollY; dispatchEvent(new HashChangeEvent('hashchange')); scrollTo(0, y); };
 
 // Deux entrées : `raid`, enregistré sur cet appareil, ou `partage`, reçu par un lien. L'auteur voit aussi les places saisies.
-let raid = lireRaids().find((r) => r.id === id), absent = 'Ce raid n\'est pas enregistré sur cet appareil.', partage = null;
+let raid = lireRaids().find((r) => r.id === id), auteur = !!raid, absent = 'Ce raid n\'est pas enregistré sur cet appareil.', partage = null;
 const lien = raid?.partage?.id || (/^[0-9a-f]{32}$/.test(Q.get('partage')) ? Q.get('partage') : null);
 if (lien) try {
   const p = await ouvrir(lien);
@@ -23,6 +25,21 @@ else if (Q.has('partage')) absent = 'Ce lien de partage est incomplet.';
 const retour = document.querySelector('#retour');
 retour.href = `./?raid=${encodeURIComponent(id || '')}`;
 if (Q.has('partage')) retour.parentElement.hidden = true;
+// L'auteur valide depuis le dossier, après avoir comparé. Envoi impossible : l'éditeur renverra à la prochaine ouverture.
+async function choisir(valide) {
+  const L = lireRaids(), r = L.find((x) => x.id === id); if (!r) return;
+  r.valide = valide; if (r.partage) r.partage.du = true;
+  ecrireRaids(L);
+  if (r.partage) try { const base = empreintes(r), { v } = await renvoyer(r); Object.assign(r.partage, { v, base, du: false }); ecrireRaids(L); } catch (e) { console.warn('Envoi remis à plus tard', e); }
+  location.hash = ''; location.reload();
+}
+function barreChoix() {
+  const z = document.querySelector('#validation'), v = raid.options.findIndex((o) => o.id === raid.valide), k = raid.options.findIndex((_, i) => location.hash.startsWith(`#o${i + 1}`)), i = raid.options.length === 1 ? 0 : k;
+  const vue = i >= 0 && i !== v ? raid.options[i] : null;
+  z.innerHTML = `${v >= 0 ? `<span class="pill ok">Option ${lettre(v)} validée</span>` : ''}${vue ? `<button type="button" data-v="${vue.id}">Valider l'option ${lettre(i)}</button>` : ''}${v >= 0 && !vue ? '<button type="button" class="s" data-v="">Revenir au choix</button>' : ''}`;
+}
+document.querySelector('#validation').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v === undefined) return; e.target.disabled = true; choisir(v || null); });
+
 const script = (src) => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ko; document.body.append(s); });
 
 // Une demi-heure en mémoire : passer de l'éditeur au dossier ne relance pas les services.
@@ -46,6 +63,8 @@ if (!raid || !raid.options.some((o) => o.jours.length)) {
   }));
   window.DOS = versDossier(raid, cartes);
   window.CHOIX = null;
+  installerPreparation({ raid, D: window.DOS, editer: auteur ? `./?raid=${encodeURIComponent(id)}#prep` : null });
+  if (auteur) { barreChoix(); addEventListener('hashchange', barreChoix); }
   if (partage) installerPlaces({ ...partage, raid, D: window.DOS, redessiner, annoncer });
   await script('moteur/groupe.js');
   await script('moteur/choix-final.js');

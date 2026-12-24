@@ -13,6 +13,7 @@ Appli web pour préparer un raid à ski : on part d'un topo camptocamp, d'un GPX
 
 - **Partage** : un lien secret par raid. Ceux qui l'ont voient le dossier et modifient les places des refuges, sans compte.
 
+- **Option validée** : « Valider cette option », dans l'éditeur ou le dossier. Le dossier passe en mode préparation : onglet « Logistique » en premier (à faire, rendez-vous, téléchargements, nuits, repas, liens, secours), conditions de la seule option retenue, autres options repliées. « Revenir au choix » annule.
 - **Avec une IA** (facultatif) : Claude, ou une autre IA qui accepte un connecteur MCP, lit le raid, ajoute des options et remplit les étapes vides.
 
 Sans partage, les raids restent dans le navigateur (localStorage). « Exporter » donne un fichier.
@@ -28,7 +29,7 @@ Sans partage, les raids restent dans le navigateur (localStorage). « Exporter �
 | `public/moteur/` | Moteur d'affichage, copié du gabarit de dossier CAF |
 | `outils/` | Schéma du moteur et scripts Python du gabarit |
 
-Retouches du moteur par rapport au gabarit, à reporter si le gabarit évolue : fond de carte en `blob:`, chiffres absents masqués, carte « Description » (`day.desc`), « Difficultés » masquée si vide, pastille gardé/autonomie facultative, barre « textes IA » masquée par `DOS.sansIA` sauf si `DOS.avecIA`, nombre de jours compté même sans D+, tableau « Conditions » sur l'accueil quand il n'y a qu'une option, images du tableau lues dans `moteur/`, situations avalancheuses présentées comme lues dans le bulletin, page Météo qui commence par les prévisions et sans tableau vide, date de la nuit lue dans `nuitIso` pour les saisies.
+Retouches du moteur par rapport au gabarit, à reporter si le gabarit évolue : fond de carte en `blob:`, chiffres absents masqués, carte « Description » (`day.desc`), « Difficultés » masquée si vide, pastille gardé/autonomie facultative, barre « textes IA » masquée par `DOS.sansIA` sauf si `DOS.avecIA`, nombre de jours compté même sans D+, tableau « Conditions » sur l'accueil quand il n'y a qu'une option, images du tableau lues dans `moteur/`, situations avalancheuses présentées comme lues dans le bulletin, page Météo qui commence par les prévisions et sans tableau vide, date de la nuit lue dans `nuitIso` pour les saisies, page Transport cachée si elle est vide.
 
 ## Pentes
 
@@ -39,7 +40,15 @@ Même méthode que `outils/pentes_jour.py`. Aucune pente n'est donnée si la tra
 - **Météo** (`meteo.js`) : Open-Meteo, au point haut de chaque jour. Médiane des modèles fins (ECMWF, ICON, ICON-D2, ICON-CH2, AROME, ARPEGE) ; ICON global et GFS seulement les jours où moins de trois modèles fins répondent. Rafales de GFS écartées, trop faibles en altitude.
 - **Neige au sol** (`stations.js`) : postes et nivôses Météo-France, avec 1 à 2 jours de retard, et stations du SLF par le relais. Jusqu'à 4 stations au-dessus de 1 800 m, à moins de 20 km. Pas de station italienne.
 - **Bulletins** (`bulletins.js`) : niveaux, seuil, orientations et situations au format européen. Le texte n'est pas repris, il est en lien. Si plusieurs zones sont traversées, le tableau prend la plus dangereuse. Météo-France ne donne pas les situations dans ce format.
-- **MRP** : seule méthode de risque, à partir de 48 h avant chaque jour, si le nombre de personnes est renseigné.
+- **Risque** : bulletin, pente et orientations du tracé. Aucune méthode de calcul du risque.
+
+## Préparation de l'option validée
+
+- `preparation.js` construit tout à partir du raid et des textes de l'encadrant ; rien n'est rédigé par une IA.
+- « À faire » : date, rendez-vous, nuits sans refuge ou sans place confirmée, traces trop grossières, textes « ✦ IA » à vérifier.
+- GPX : un tracé par jour, avec refuges, passages et source. Une trace trop grossière n'y est pas, car on ne doit pas la suivre.
+- Fiche : passe par l'impression du navigateur, qui sait enregistrer en PDF. Ni météo ni bulletin dessus, ils changent.
+- Cartes hors ligne : applis officielles de France et de Suisse, selon les pays traversés. Pas d'équivalent retenu pour l'Italie.
 
 ## Partage et places des refuges
 

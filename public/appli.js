@@ -7,12 +7,12 @@ import { controleTrace, cumul } from './lib/geo.js';
 import { esc, lettre, totaux, valeur } from './lib/dossier.js';
 import { partager, renvoyer, arreter, adresse, accesIA, lirePlaces, messageIA, ouvrir } from './lib/partage.js';
 import { empreintes, fusionner } from './lib/fusion.js';
-import { lireRaids, ecrireRaids, verifier, nouvelId, jourVide } from './lib/stock.js';
+import { lireRaids, ecrireRaids, verifier, nouvelId, jourVide, PREP } from './lib/stock.js';
 
 const $ = (s) => document.querySelector(s), COUL = ['--a', '--b', '--c', '--d'];
 const nf = (n) => Math.round(n).toLocaleString('fr-FR');
 let raids = lireRaids(), ouvert = null;
-const neuf = () => { const r = { id: nouvelId(), titre: '', depart: '', options: [] }; raids.push(r); return r; };
+const neuf = () => { const r = { id: nouvelId(), titre: '', depart: '', options: [], valide: null, prep: Object.fromEntries(PREP.map((k) => [k, ''])) }; raids.push(r); return r; };
 let raid = raids.find((r) => r.id === new URLSearchParams(location.search).get('raid')) || raids.at(-1) || neuf();
 
 const dire = (t = '', erreur = false) => { $('#etat').textContent = t; $('#etat').classList.toggle('erreur', erreur); };
@@ -39,8 +39,12 @@ function dessiner() {
   $('#choix').innerHTML = raids.map((r) => `<option value="${r.id}"${r === raid ? ' selected' : ''}>${esc(r.titre) || 'Raid sans titre'}</option>`).join('');
   $('#titre').value = raid.titre; $('#depart').value = raid.depart; $('#groupe').value = raid.groupe || ''; $('#voir').href = `dossier?raid=${raid.id}`; $('#voir').hidden = !raid.options.length;
   dessinerPartage();
-  $('#options').innerHTML = raid.options.map((o, i) => `<section class="card option" data-o="${i}" style="--oc:var(${COUL[i % 4]})"><header><span class="lt" aria-hidden="true">${lettre(i)}</span><label class="ch large"><span>Option ${lettre(i)}${ia(o, 'nom')}</span><input data-k="nom" maxlength="300" value="${esc(o.nom)}"></label><button class="s" data-a="oter">Retirer l'option</button></header>
-<p class="bilan">${bilan(o)}</p>${o.avis?.length ? `<ul class="avis">${o.avis.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}${o.jours.map((j, k) => jourHtml(j, k, o.jours.length, i)).join('')}${aCalculer(o) ? `<p><button data-a="calcul">Calculer profils et pentes (${aCalculer(o)} j)</button></p>` : ''}</section>`).join('');
+  const carteOption = (o, i) => `<section class="card option" data-o="${i}" style="--oc:var(${COUL[i % 4]})"><header><span class="lt" aria-hidden="true">${lettre(i)}</span><label class="ch large"><span>Option ${lettre(i)}${ia(o, 'nom')}</span><input data-k="nom" maxlength="300" value="${esc(o.nom)}"></label><button class="s" data-a="oter">Retirer l'option</button></header>${o.id === raid.valide ? '<p class="choisie"><span class="pill ok">Option validée</span><button class="s" data-a="devalider">Revenir au choix</button></p>' : o.jours.length ? `<p class="choisie"><button data-a="valider">Valider cette option</button></p>` : ''}
+<p class="bilan">${bilan(o)}</p>${o.avis?.length ? `<ul class="avis">${o.avis.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}${o.jours.map((j, k) => jourHtml(j, k, o.jours.length, i)).join('')}${aCalculer(o) ? `<p><button data-a="calcul">Calculer profils et pentes (${aCalculer(o)} j)</button></p>` : ''}</section>`;
+  const H = raid.options.map(carteOption), v = raid.options.findIndex((o) => o.id === raid.valide), autres = H.filter((_, i) => i !== v);
+  $('#options').innerHTML = v < 0 ? H.join('') : `${H[v]}${autres.length ? `<details class="autres"><summary>Autres options étudiées (${autres.length})</summary><div class="pile">${autres.join('')}</div></details>` : ''}`;
+  $('#prep').hidden = v < 0; PREP.forEach((k) => { $(`#prep [data-p-k="${k}"]`).value = raid.prep[k]; });
+  $('#voir').textContent = v < 0 ? 'Voir le dossier' : 'Voir la préparation';
 }
 
 /* ---------- partage ---------- */
@@ -69,12 +73,12 @@ async function envoyer(r) {
 
 // Ce que l'IA a écrit arrive toutes les 20 secondes, sauf pendant une saisie ou un calcul.
 let calculs = 0, aRedessiner = false;
-const saisieEnCours = (r) => calculs > 0 || (r === raid && !!document.activeElement?.closest('#options, .champs') && document.activeElement.matches('input, textarea'));
+const saisieEnCours = (r) => calculs > 0 || (r === raid && !!document.activeElement?.closest('#options, .champs, #prep') && document.activeElement.matches('input, textarea'));
 function recevoir(r, serveur, v) {
   const neuf = r.partage.du ? fusionner(r, serveur, r.partage.base) : verifier(serveur), avis = new Map(r.options.map((o) => [o.id, o.avis]));
   neuf.options.forEach((o) => { if (avis.get(o.id)) o.avis = avis.get(o.id); });
   // La base reste celle du serveur : ce qui en diffère ici est à renvoyer.
-  Object.assign(r, { titre: neuf.titre, depart: neuf.depart, groupe: neuf.groupe, options: neuf.options }); Object.assign(r.partage, { v, base: empreintes(serveur) });
+  Object.assign(r, { titre: neuf.titre, depart: neuf.depart, groupe: neuf.groupe, options: neuf.options, valide: neuf.valide, prep: neuf.prep }); Object.assign(r.partage, { v, base: empreintes(serveur) });
   try { ecrireRaids(raids); } catch { /* signalé au prochain enregistrement */ }
   if (r !== raid) return;
   if (saisieEnCours(r)) aRedessiner = true; else dessiner();
@@ -245,6 +249,15 @@ $('#coupe').addEventListener('change', (e) => { if (e.target.id === 'cj') { deco
 $('form[data-src=main]').addEventListener('submit', (e) => { e.preventDefault(); const n = Math.max(1, Math.min(15, +$('#nj').value || 1));
   ouvert = `${raid.options.length}-0`; ajouter({ nom: $('#nom').value.trim() || `Option ${lettre(raid.options.length)}`, resume: '', source: { type: 'manuel' }, jours: Array.from({ length: n }, () => jourVide()) }); $('#nom').value = ''; });
 
+$('#prep').addEventListener('input', (e) => { const k = e.target.dataset.pK; if (k) { raid.prep[k] = e.target.value; garder(); } });
+// Valider ouvre la préparation. Un raid partagé est envoyé avant de quitter la page.
+async function valider(o) {
+  raid.valide = o.id; const r = raid;
+  if (!garder(r)) return;
+  if (r.partage) await Promise.race([envoyer(r), new Promise((ok) => setTimeout(ok, 5000))]);
+  location.href = `dossier?raid=${r.id}`;
+}
+
 const cible = (el) => { const o = raid.options[el.closest('[data-o]').dataset.o], d = el.closest('[data-j]'); return { o, k: d ? +d.dataset.j : null, j: d && o.jours[d.dataset.j] }; };
 $('#options').addEventListener('input', (e) => {
   const k = e.target.dataset.k; if (!k) return;
@@ -266,7 +279,9 @@ $('#options').addEventListener('click', (e) => {
   const a = e.target.dataset.a; if (!a || a === 'gpx') return;
   const { o, j, k } = cible(e.target), i = raid.options.indexOf(o);
   if (a === 'calcul') return occupe(e.target, () => calculer(o));
-  if (a === 'oter') raid.options.splice(i, 1);
+  if (a === 'valider') return occupe(e.target, () => valider(o));
+  if (a === 'devalider') raid.valide = null;
+  if (a === 'oter') { raid.options.splice(i, 1); if (raid.valide === o.id) raid.valide = null; }
   if (a === 'retirer') o.jours.splice(k, 1);
   if (a === 'apres') { o.jours.splice(k + 1, 0, jourVide()); ouvert = `${i}-${k + 1}`; }
   if (a === 'fusion') {
