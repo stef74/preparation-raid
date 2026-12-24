@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parJour, mediane } from '../public/lib/meteo.js';
-import { resumer, zoneDuPoint } from '../public/lib/bulletins.js';
+import { bulletins, resumer, zoneDuPoint } from '../public/lib/bulletins.js';
 import { lireQuotidien, proches } from '../public/lib/stations.js';
 import { chargerConditions, completer, message, periode, pointHaut, versChoix } from '../public/lib/conditions.js';
 import { versDossier } from '../public/lib/dossier.js';
@@ -99,4 +99,14 @@ test('point haut : au milieu du profil, pas au bord', () => {
   const p = pointHaut(raid('').options[0].jours[0]);
   assert.equal(p.alt, 2900);
   assert.ok(p.lat > 45.001);
+});
+
+test('col frontière entre deux contours : bulletin voisin le plus élevé, rien au-delà de 1 km', async () => {
+  const vrai = globalThis.fetch, zone = (id, s, n) => ({ features: [{ properties: { id }, geometry: { type: 'Polygon', coordinates: [[[8, s], [9, s], [9, n], [8, n], [8, s]]] } }] });
+  const B = (id, v) => ({ bulletins: [{ regions: [{ regionID: id, name: id }], validTime: { startTime: '2026-12-24T07:00:00Z', endTime: '2026-12-24T16:00:00Z' }, dangerRatings: [{ mainValue: v }] }] });
+  globalThis.fetch = async (u) => ({ ok: true, json: async () => (/CH_micro/.test(u) ? zone('CH-1', 46.303, 46.4) : /IT-21_micro/.test(u) ? zone('IT-1', 46.2, 46.297) : /slf/.test(u) ? B('CH-1', 'moderate') : /IT-21\.json/.test(u) ? B('IT-1', 'considerable') : /micro/.test(u) ? { features: [] } : {}) });
+  try {
+    const L = await bulletins([{ lat: 46.3, lon: 8.5 }, { lat: 46.35, lon: 8.5 }, { lat: 46.42, lon: 8.5 }], '2026-12-24');
+    assert.deepEqual(L.map((b) => b && [b.zone, b.n]), [['IT-1', 3], ['CH-1', 2], null]);
+  } finally { globalThis.fetch = vrai; }
 });
