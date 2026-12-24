@@ -24,8 +24,11 @@ export function echanger(j, v) {
   j.ia = [...j.ia.filter((c) => !['choix', 'nuit'].includes(c)), ...(nuitIA ? ['nuit'] : [])]; v.ia = v.ia.filter((c) => c !== 'nuit');
 }
 
-// Orientations de la fiche camptocamp et des passages raides de la trace.
-export const orientations = (x) => ORIENTATIONS.filter((o) => x.or?.includes(o) || x.calc?.ter?.pas?.some((p) => p.or === o));
+// « Versant NE », « canale SE », « face nord » : le titre contredit parfois la fiche, on garde les deux.
+const MOT = { n: 'N', nord: 'N', ne: 'NE', 'nord-est': 'NE', e: 'E', est: 'E', se: 'SE', 'sud-est': 'SE', 'sud-ouest': 'SW', s: 'S', sud: 'S', so: 'SW', sw: 'SW', o: 'W', w: 'W', ouest: 'W', no: 'NW', nw: 'NW', 'nord-ouest': 'NW', ovest: 'W', 'nord-ovest': 'NW', 'sud-ovest': 'SW' };
+const duTitre = (t) => [...(t || '').matchAll(/(?:versants?|versante|faces?|parete|canal[ei]?|canalone|canalino|couloir|combe|pente)\s+(nord-ouest|nord-ovest|nord-est|sud-ouest|sud-ovest|sud-est|nord|sud|ouest|ovest|est|[ns][eow]?|[eow])(?![\p{L}\d'’])/giu)].filter((m) => m[1].length > 1 || m[1] !== m[1].toLowerCase()).map((m) => MOT[m[1].toLowerCase()]);
+// Orientations de la fiche camptocamp, du titre et des passages raides de la trace.
+export const orientations = (x) => ORIENTATIONS.filter((o) => x.or?.includes(o) || duTitre(x.titre).includes(o) || x.calc?.ter?.pas?.some((p) => p.or === o));
 
 // Où chercher : le refuge ou le départ du matin, et l'arrivée du soir s'ils sont éloignés.
 export function centres(o, k) {
@@ -42,7 +45,7 @@ export function face(x, b) {
   if (!b.or.length) l.push('orientations non précisées par le bulletin');
   else if (b.or.length === 8) l.push('toutes orientations citées');
   else if (!O.length) l.push(`bulletin : ${lire(b.or)} ; orientation du parcours inconnue`);
-  else l.push(com.length ? `<b>${lire(com)}</b> cité${com.length > 1 ? 's' : ''} par le bulletin` : `${lire(O)} non cité${O.length > 1 ? 's' : ''}, bulletin : ${lire(b.or)}`);
+  else l.push(com.length ? `<b>${lire(com)}</b> cité${com.length > 1 ? 's' : ''} par le bulletin` : `parcours : ${lire(O)} ; bulletin : ${lire(b.or)}`);
   return `${l[0]}<br>${l[1]}`;
 }
 
@@ -58,5 +61,5 @@ export function tableau(j, k, { b, dl = false } = {}) {
   });
   const H = ['Parcours', 'D+', 'Point haut', 'Cotation', 'Orientation', 'Pente max', ...(b ? ['Bulletin'] : []), ...(dl ? ['Trace'] : [])];
   return `<div class="scroll"><table class="stack"><thead><tr>${H.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${L.map((l) => `<tr>${l.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-<p class="small">${t ? 'Repli en vert sur la carte du jour. ' : ''}Orientation : fiche camptocamp et passages raides de la trace.${b ? ' Un versant que le bulletin ne cite pas n\'est pas sûr pour autant.' : ''}</p>`;
+<p class="small">${t ? 'Repli en vert sur la carte du jour. ' : ''}Orientation : fiche et titre camptocamp, passages raides de la trace. Elle peut être incomplète ou fausse : à vérifier sur la carte.${b ? ' Un versant que le bulletin ne cite pas n\'est pas sûr pour autant.' : ''}</p>`;
 }

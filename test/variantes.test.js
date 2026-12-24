@@ -12,7 +12,7 @@ import { empreintes } from '../public/lib/fusion.js';
 import { aFaire, extras, fichiersPack, versGpx } from '../public/lib/preparation.js';
 import { versDossier } from '../public/lib/dossier.js';
 import { jourVide, verifier } from '../public/lib/stock.js';
-import { centres, depuisTopo, echanger, face, parcoursDuJour } from '../public/lib/variantes.js';
+import { centres, depuisTopo, echanger, face, orientations, parcoursDuJour } from '../public/lib/variantes.js';
 import { zip } from '../public/lib/zip.js';
 import { sentier } from './outils.js';
 
@@ -37,8 +37,10 @@ test('variantes : échange avec le parcours prévu, sans toucher à la nuit', ()
 
 test('bulletin en face d\'un parcours : des faits, jamais un feu vert', () => {
   const v = raid().options[0].jours[1].variantes[0], b = { n: 3, seuil: 2200, haut: 3, bas: 2, or: ['N', 'E'] };
-  assert.match(face(v, b), /Danger 3 au point haut<br><b>N<\/b> cité par/); assert.match(face({ ...v, max: 2000, or: ['S'] }, b), /Danger 2.*S non cité, bulletin : N, E/); assert.match(face({ ...v, or: [] }, b), /inconnue/); assert.match(face({ ...v, max: null }, b), /3 au-dessus de/);
+  assert.match(face(v, b), /Danger 3 au point haut<br><b>N<\/b> cité par/); assert.match(face({ ...v, max: 2000, or: ['S'] }, b), /Danger 2.*parcours : S ; bulletin : N, E/); assert.match(face({ ...v, or: [] }, b), /inconnue/); assert.match(face({ ...v, max: null }, b), /3 au-dessus de/);
   assert.equal(face(v, null), '–');
+  // Cas réel : la fiche dit ouest, le titre dit nord-est.
+  const o = (titre, or = []) => orientations({ titre, or }).join(); assert.equal(o('Monte Corbernas : Versant NE par Crampiolo', ['W']), 'NE,W'); assert.equal(o('Pizzo Bandiera : canale SE da Devero'), 'SE'); assert.equal(o('Face nord-ouest'), 'NW'); assert.equal(o('Versante e discesa'), ''); assert.equal(o('Versante E'), 'E'); assert.equal(o('Versant en boucle'), ''); assert.equal(o('Couloir sommital'), '');
 });
 
 test('calendrier : J-3 et choix du soir à l\'heure de Paris', () => {

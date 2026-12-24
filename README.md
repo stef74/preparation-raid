@@ -55,7 +55,7 @@ Même méthode que `outils/pentes_jour.py`. Aucune pente n'est donnée si la tra
 ## Variantes et départ
 
 - `variantes.js` : le parcours prévu est le jour lui-même. « Prévoir ce parcours » l'échange avec la variante ; la nuit ne change pas. Un seul repli par jour.
-- Courses proches : itinéraires à ski camptocamp dont la fiche est à moins de 8 km du départ ou de l'arrivée du jour, 200 au plus. Orientation, cotation et D+ viennent de la fiche.
+- Courses proches : itinéraires à ski camptocamp dont la fiche est à moins de 8 km du départ ou de l'arrivée du jour, 200 au plus. Cotation et D+ viennent de la fiche. L'orientation réunit la fiche, le titre et les passages raides de la trace, car ils se contredisent parfois.
 - Bulletin en face d'un parcours : niveau au point haut et orientations en commun. L'appli ne conseille pas et ne dit jamais qu'un parcours est sûr.
 - `carnet.js` : texte camptocamp relu à chaque ouverture, mot pour mot, sans les images, avec auteurs et licence. Un topo déjà imprimé n'est pas répété.
 - `calendrier.js` : J-3 et midi sont comptés à l'heure de Paris. Le gel des places est dans l'affichage, pas sur le serveur.
