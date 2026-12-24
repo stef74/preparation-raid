@@ -83,7 +83,7 @@ const home=r=>{const o=r.ov,back=multi&&r!==CH?`<p class="bc"><a href="#" style=
  const top=r.vars
   ? `<section><h2>Les options</h2><div class="ovgrid">${varCards(r)}<div>${mf}</div></div></section><section><h2>Comparatif</h2>${cmpTable(r.cmp)}${notes(r.notes)}</section>${r.days.some(d=>d.sec)?`<section>${secGlobal(r)}</section>`:''}`
   : `<section class="grid2"><div>${mf}</div><div>${dayCards(r)}${secGlobal(r)}</div></section>${notes(r.notes)}`;
- return hero(r,back)+((r.infos||[]).length?`<a class="logi-b" href="${href(r,'logi')}"><b>Logistique</b><span>${r.infos.map(x=>x[0]).join(', ')}</span></a>`:'')+IAL()+(ch&&window.ChoixFinal?window.ChoixFinal(D,href,r.id):!multi&&window.CHOIX&&window.ChoixFinal?window.ChoixFinal(D,href):'')+top+(r.extra||[]).filter(x=>x.at==='home').map(x=>`<section><h2>${x.h}</h2>${x.html}</section>`).join('')+links(r)+(ch?autres():'')};
+ return hero(r,back)+((r.infos||[]).length?`<a class="logi-b" href="${href(r,'logi')}"><b>Logistique</b><span>${r.infos.map(x=>x[0]).join(', ')}</span></a>`:'')+IAL()+((ch||!multi&&window.CHOIX)&&window.ChoixFinal?window.ChoixFinal(D,href,r.id):'')+top+(r.extra||[]).filter(x=>x.at==='home').map(x=>`<section><h2>${x.h}</h2>${x.html}</section>`).join('')+links(r)+(ch?autres():'')};
 const autres=()=>`<details class="autres"><summary>Autres options étudiées</summary><div class="opts">${R.filter(x=>x!==CH).map(optCard).join('')}</div><p><a href="#toutes">Comparer toutes les options</a></p></details>`;
 const SR={tel:0,tel_limite:1,radio:2,balise:3,hors_zone:4},SL={tel:'Téléphone',tel_limite:'Téléphone limité',radio:'Radio',balise:'Balise',hors_zone:'Balise'};
 const worst=r=>{let w=null;(r.days||[]).forEach(d=>{if(d.sec&&(!w||SR[d.sec.code]>SR[w]))w=d.sec.code});return w};
