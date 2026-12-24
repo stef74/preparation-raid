@@ -18,7 +18,7 @@ Appli web pour préparer un raid à ski : on part d'un topo camptocamp, d'un GPX
 - **Départ** : à J-3, les places des refuges se figent et un pack est proposé (GPX par parcours, carnet de topos, fiche). À partir de midi, l'accueil montre le parcours du lendemain, son repli et le bulletin.
 - **Avec une IA** (facultatif) : Claude, ou une autre IA qui accepte un connecteur MCP, lit le raid, ajoute des options et remplit les étapes vides.
 
-Sans partage, les raids restent dans le navigateur (localStorage). « Exporter » donne un fichier.
+Sans partage, les raids restent dans le navigateur (localStorage). « Exporter » donne un fichier. « Ouvrir l'exemple », ou l'adresse `/?exemple`, ouvre une copie du raid de Noël 2026 (`public/exemple.json`), sans donnée personnelle.
 
 ## Organisation
 

@@ -256,6 +256,15 @@ $('#importer').addEventListener('change', async (e) => {
   try { const r = verifier(JSON.parse(await e.target.files[0].text())); if (raids.some((x) => x.id === r.id)) r.id = nouvelId(); raids.push(r); raid = r; garder(); dire('Raid importé.'); dessiner(); } catch (x) { dire(x instanceof SyntaxError ? 'Ce fichier n\'est pas lisible.' : x.message, true); }
   e.target.value = '';
 });
+// Raid d'exemple : une copie à soi, à modifier ou supprimer. Déjà ouverte, on y revient sans l'écraser.
+async function ouvrirExemple() {
+  const r = await fetch('exemple.json'); if (!r.ok) throw new Error('L\'exemple n\'a pas pu être lu. Réessaie plus tard.');
+  const x = verifier(await r.json()), vide = !raid.titre && !raid.options.length && !raid.depart && !raid.partage ? raid : null, la = raids.find((y) => y.id === x.id);
+  if (vide) raids = raids.filter((y) => y !== vide);
+  if (!la) raids.push(x);
+  raid = la || x; ouvert = null; garder(); direPartage(); dessiner(); dire(la ? 'Ta copie de l\'exemple est ouverte.' : 'Exemple ouvert : une copie à toi, à modifier ou supprimer.');
+}
+$('#exemple').addEventListener('click', (e) => occupe(e.target, ouvrirExemple));
 document.querySelectorAll('[name=src]').forEach((x) => x.addEventListener('change', () => { document.querySelectorAll('form[data-src]').forEach((f) => { f.hidden = f.dataset.src !== x.value; }); dire(); }));
 $('form[data-src=topo]').addEventListener('submit', (e) => { e.preventDefault(); occupe(e.submitter, async () => {
   const n = numeroCamptocamp($('#lien').value);
@@ -369,3 +378,4 @@ if (ouvert) $('.jour[open]')?.scrollIntoView();
 raids.filter((r) => r.partage?.du).forEach(envoyer);
 relever();
 if (new URLSearchParams(location.search).has('ia')) dire('Ce lien privé est pour ton IA : colle-le dans une conversation avec elle.');
+if (new URLSearchParams(location.search).has('exemple')) { history.replaceState(null, '', location.pathname); occupe($('#exemple'), ouvrirExemple); }
